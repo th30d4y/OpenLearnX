@@ -1,6 +1,10 @@
 name: Greetings
 
-on: [pull_request_target, issues]
+on:
+  pull_request_target:
+    types: [opened]
+  issues:
+    types: [opened]
 
 jobs:
   greeting:
@@ -9,8 +13,30 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-    - uses: actions/first-interaction@v3
+    # actions/first-interaction v3 counts every PR in the repository, not just
+    # the author's, so it can't tell whether this is someone's first PR here.
+    - uses: actions/github-script@v7
+      env:
+        ISSUE_MESSAGE: "Thanks for opening your first issue in OpenLearnX! A maintainer will take a look soon."
+        PR_MESSAGE: "Thanks for your first pull request to OpenLearnX! A maintainer will review it soon."
       with:
-        repo_token: ${{ secrets.GITHUB_TOKEN }}
-        issue_message: "Thanks for opening your first issue in OpenLearnX! A maintainer will take a look soon."
-        pr_message: "Thanks for your first pull request to OpenLearnX! A maintainer will review it soon."
+        script: |
+          const isPR = context.payload.pull_request !== undefined
+          const items = await github.paginate(github.rest.issues.listForRepo, {
+            ...context.repo,
+            creator: context.payload.sender.login,
+            state: 'all',
+            per_page: 100,
+          })
+          const earlier = items.filter(
+            (item) => (item.pull_request !== undefined) === isPR && item.number < context.issue.number
+          )
+          if (earlier.length > 0) {
+            core.info('Not a first contribution, skipping')
+            return
+          }
+          await github.rest.issues.createComment({
+            ...context.repo,
+            issue_number: context.issue.number,
+            body: isPR ? process.env.PR_MESSAGE : process.env.ISSUE_MESSAGE,
+          })
