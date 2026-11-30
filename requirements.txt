@@ -29,7 +29,7 @@ idna==3.19
 itsdangerous==2.2.0
 Jinja2==3.1.6
 joblib==1.6.0
-MarkupSafe==3.0.3
+MarkupSafe==3.0.4
 motor==3.7.1
 multidict==6.7.1
 numpy==2.5.3
