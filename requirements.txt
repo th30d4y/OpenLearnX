@@ -51,7 +51,7 @@ scikit-learn==1.9.0
 scipy==1.18.1
 setuptools==84.0.0
 six==1.17.0
-threadpoolctl==3.6.0
+threadpoolctl==3.8.0
 toolz==1.1.0
 types-requests==2.33.0.20261030
 typing-inspection==0.4.4
