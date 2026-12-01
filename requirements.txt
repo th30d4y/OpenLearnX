@@ -10,7 +10,7 @@ charset-normalizer==3.5.1
 ckzg==2.1.8
 click==8.5.0
 cytoolz==1.2.0
-dnspython==2.8.0
+dnspython==2.9.2
 docker==7.2.0
 eth-account==0.14.0
 eth-hash==0.8.0
