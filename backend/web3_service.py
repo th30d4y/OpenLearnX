@@ -28,7 +28,8 @@ class Web3Service:
         """Load the smart contract ABI and create contract instance"""
         try:
             # Updated path to match Foundry's output structure
-            contract_path = Path('out/CertificateNFT.sol/CertificateNFT.json')
+            # Resolve relative to this file so it works from any working directory
+            contract_path = Path(__file__).resolve().parent / 'out' / 'CertificateNFT.sol' / 'CertificateNFT.json'
             
             if not contract_path.exists():
                 print(f"Contract JSON not found at {contract_path}")
