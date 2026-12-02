@@ -288,8 +288,9 @@ def mint_certificate():
         if not student_entered_name:
             return jsonify({"error": "Student name is required"}), 400
         
-        # Ensure name is properly formatted
-        student_entered_name = ' '.join(word.capitalize() for word in student_entered_name.split())
+        # Keep the name as entered; only collapse repeated whitespace
+        # (str.capitalize would turn "McDonald" into "Mcdonald")
+        student_entered_name = ' '.join(student_entered_name.split())
         
         print(f"🎓 STUDENT NAME (PROPERLY FORMATTED): '{student_entered_name}'")
         print(f"📚 COURSE ID: '{data['course_id']}'")
@@ -687,7 +688,10 @@ def get_certificate_by_id(certificate_id):
             "user_id": certificate.get('user_id'),
             "view_count": certificate.get('view_count', 0),
             "public_url": certificate.get('public_url'),
-            "is_verified": True,
+            "is_verified": (
+                not certificate.get('is_revoked', False)
+                and certificate.get('status', 'active') == 'active'
+            ),
             "is_revoked": certificate.get('is_revoked', False),
             "unique_user_certificate": certificate.get('unique_user_certificate', False)
         }
