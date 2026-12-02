@@ -48,10 +48,10 @@ export default function SecurityCheckPage() {
     blockRightClick()
     
     // Block developer tools
-    blockDevTools()
+    const cleanupDevTools = blockDevTools()
 
     return () => {
-      // Event listener cleanup is handled within each setup function's own scope
+      cleanupDevTools()
     }
   }, [])
 
@@ -192,7 +192,7 @@ export default function SecurityCheckPage() {
   }
 
   // ✅ BLOCK DEVELOPER TOOLS
-  const blockDevTools = () => {
+  const blockDevTools = (): (() => void) => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Block F12, Ctrl+Shift+I, Ctrl+Shift+C, Ctrl+U
       if (
@@ -213,7 +213,7 @@ export default function SecurityCheckPage() {
     let devtools = { open: false, orientation: null }
     const threshold = 160
 
-    setInterval(() => {
+    const intervalId = setInterval(() => {
       if (
         window.outerHeight - window.innerHeight > threshold ||
         window.outerWidth - window.innerWidth > threshold
@@ -226,6 +226,12 @@ export default function SecurityCheckPage() {
         devtools.open = false
       }
     }, 500)
+
+    // Remove the listener and stop the polling when the page unmounts
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      clearInterval(intervalId)
+    }
   }
 
   // ✅ ENTER FULLSCREEN
