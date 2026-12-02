@@ -39,10 +39,10 @@ export default function RootLayout({
                 toastOptions={{
                   duration: 4000,
                   style: {
-                    background: 'rgba(17, 24, 39, 0.95)',
-                    color: '#fff',
+                    background: 'hsl(var(--background))',
+                    color: 'hsl(var(--foreground))',
                     backdropFilter: 'blur(16px)',
-                    border: '1px solid rgba(75, 85, 99, 0.3)',
+                    border: '1px solid hsl(var(--border))',
                   },
                 }}
               />
