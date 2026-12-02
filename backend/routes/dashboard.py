@@ -803,13 +803,11 @@ def calculate_real_coding_streak(submissions):
     """Calculate coding streak from ONLY real submissions"""
     if not submissions:
         return 0
-    
-    sorted_submissions = sorted(submissions, key=lambda x: x.get('submitted_at', datetime.min), reverse=True)
-    current_date = datetime.now().date()
-    streak = 0
-    checked_dates = set()
-    
-    for submission in sorted_submissions:
+
+    # Normalise every timestamp (datetime or ISO string) to a date first, so mixed
+    # types cannot break sorting and unparseable values are skipped.
+    submission_dates = set()
+    for submission in submissions:
         submission_date = submission.get('submitted_at')
         if isinstance(submission_date, str):
             try:
@@ -820,17 +818,18 @@ def calculate_real_coding_streak(submissions):
             submission_date = submission_date.date()
         else:
             continue
-        
-        if submission_date in checked_dates:
-            continue
-        checked_dates.add(submission_date)
-        
-        expected_date = current_date - timedelta(days=streak)
-        if submission_date == expected_date:
-            streak += 1
-        else:
-            break
-    
+        submission_dates.add(submission_date)
+
+    # A streak stays alive until the end of today: if there is no submission
+    # today yet, start counting from yesterday.
+    current_date = datetime.now().date()
+    if current_date not in submission_dates:
+        current_date -= timedelta(days=1)
+
+    streak = 0
+    while current_date - timedelta(days=streak) in submission_dates:
+        streak += 1
+
     logger.info(f"📊 Real coding streak calculated: {streak} days from {len(submissions)} submissions")
     return streak
 
