@@ -397,15 +397,8 @@ def mint_certificate():
         try:
             course = db.courses.find_one({"id": data['course_id']})
             if not course:
-                course_doc = {
-                    "id": data['course_id'],
-                    "title": data.get('course_title', f"Course {data['course_id']}"),
-                    "mentor": "OpenLearnX Instructor",
-                    "created_at": datetime.now().isoformat(),
-                    "status": "active"
-                }
-                db.courses.insert_one(course_doc)
-                course = course_doc
+                # Never create course records from the certificate flow
+                return jsonify({"error": "Course not found"}), 404
         except Exception as e:
             course = {
                 "id": data['course_id'],
