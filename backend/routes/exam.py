@@ -392,13 +392,7 @@ def submit_solution():
             else:
                 return jsonify({
                     "success": False,
-                    "error": "No JSON data received",
-                    "debug_info": {
-                        "content_type": request.headers.get('Content-Type'),
-                        "raw_data": request.data.decode() if request.data else None,
-                        "form_data": dict(request.form) if request.form else None,
-                        "suggestion": "Make sure Content-Type is 'application/json' and data is valid JSON"
-                    }
+                    "error": "No JSON data received. Send a JSON body with Content-Type: application/json."
                 }), 400
         
         # Extract fields with detailed logging
@@ -429,9 +423,7 @@ def submit_solution():
             return jsonify({
                 "success": False,
                 "error": f"Missing required fields: {', '.join(missing_fields)}",
-                "received_data": data,
-                "missing_fields": missing_fields,
-                "debug_info": "Check that your frontend is sending all required fields with non-empty values"
+                "missing_fields": missing_fields
             }), 400
 
         print(f"📝 Solution submission: {username} -> {exam_code} (Problem: {problem_id})")
@@ -602,8 +594,7 @@ def submit_solution():
         traceback.print_exc()
         return jsonify({
             "success": False, 
-            "error": f"Server error: {str(e)}",
-            "error_type": type(e).__name__
+            "error": "Server error while submitting the solution"
         }), 500
 
 @bp.route("/leaderboard/<exam_code>", methods=["GET", "OPTIONS"])
