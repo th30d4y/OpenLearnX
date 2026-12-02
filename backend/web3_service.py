@@ -6,6 +6,15 @@ import time
 from typing import Optional, Dict, Any
 from pathlib import Path
 
+def _raw_transaction(signed_txn):
+    """Return the signed transaction bytes across eth-account versions.
+
+    eth-account 0.13+ renamed ``rawTransaction`` to ``raw_transaction`` and later removed the old name.
+    """
+    raw = getattr(signed_txn, "raw_transaction", None)
+    return raw if raw is not None else signed_txn.rawTransaction
+
+
 class Web3Service:
     def __init__(self, provider_url: str, contract_address: Optional[str] = None):
         self.w3 = Web3(Web3.HTTPProvider(provider_url))
@@ -82,7 +91,7 @@ class Web3Service:
             
             # Sign and send transaction
             signed_txn = self.w3.eth.account.sign_transaction(transaction, private_key)
-            tx_hash = self.w3.eth.send_raw_transaction(signed_txn.rawTransaction)
+            tx_hash = self.w3.eth.send_raw_transaction(_raw_transaction(signed_txn))
             
             # Wait for transaction receipt
             receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash, timeout=120)
@@ -125,7 +134,7 @@ class Web3Service:
             
             # Sign and send transaction
             signed_txn = self.w3.eth.account.sign_transaction(transaction, private_key)
-            tx_hash = self.w3.eth.send_raw_transaction(signed_txn.rawTransaction)
+            tx_hash = self.w3.eth.send_raw_transaction(_raw_transaction(signed_txn))
             
             # Wait for transaction receipt
             receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash, timeout=120)
