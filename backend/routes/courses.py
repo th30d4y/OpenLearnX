@@ -321,7 +321,9 @@ def register_course(course_id):
                 course = db.courses.find_one({"_id": ObjectId(course_id)}, {"title": 1})
             except Exception:
                 course = None
-        course_title = course.get("title") if course else course_id
+        if not course:
+            return jsonify({"success": False, "error": "Course not found"}), 404
+        course_title = course.get("title") or course_id
 
         db.user_courses.update_one(
             {"user_id": user_id, "course_id": course_id},
