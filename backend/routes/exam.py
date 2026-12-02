@@ -343,6 +343,9 @@ def start_exam():
         print(f"❌ Error starting exam: {str(e)}")
         return jsonify({"error": str(e)}), 500
 
+# Maximum accepted size of a submitted solution, in characters
+MAX_SUBMISSION_CODE_SIZE = 20000
+
 # ✅ CRITICAL: The submit-solution route with enhanced debugging
 @bp.route('/submit-solution', methods=['POST', 'OPTIONS'])
 def submit_solution():
@@ -432,6 +435,13 @@ def submit_solution():
             }), 400
 
         print(f"📝 Solution submission: {username} -> {exam_code} (Problem: {problem_id})")
+
+        # Same cap as the compiler service (real_compiler_service.max_code_size)
+        if len(str(code)) > MAX_SUBMISSION_CODE_SIZE:
+            return jsonify({
+                "success": False,
+                "error": f"Code too large. Maximum size is {MAX_SUBMISSION_CODE_SIZE} characters."
+            }), 413
 
         # Find the exam
         exam = db.exams.find_one({"exam_code": exam_code.upper()})
