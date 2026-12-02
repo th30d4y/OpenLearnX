@@ -792,10 +792,21 @@ def upload_image():
         # Read file and convert to base64
         import base64
         file_data = file.read()
+
+        # Check the file contents, not just the filename extension
+        if file_data.startswith(b'\x89PNG\r\n\x1a\n'):
+            mime_type = "image/png"
+        elif file_data.startswith(b'\xff\xd8\xff'):
+            mime_type = "image/jpeg"
+        else:
+            return jsonify({
+                "success": False,
+                "error": "File content is not a valid PNG or JPG image"
+            }), 400
+
         base64_image = base64.b64encode(file_data).decode('utf-8')
         
         # Create data URL for the image
-        mime_type = f"image/{file_ext if file_ext != 'jpg' else 'jpeg'}"
         data_url = f"data:{mime_type};base64,{base64_image}"
         
         logger.info(f"✅ Image uploaded for user: {user_id}, size: {file_size} bytes")
