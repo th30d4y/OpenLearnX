@@ -1,10 +1,13 @@
 from datetime import datetime
+import logging
 import os
 
 from flask import Blueprint, jsonify, request
 from pymongo import MongoClient
 
 from services.real_compiler_service import real_compiler_service
+
+logger = logging.getLogger(__name__)
 
 bp = Blueprint("compiler", __name__)
 
@@ -130,7 +133,7 @@ def execute_code():
                 }
             )
         except Exception:
-            pass
+            logger.exception("Failed to log compiler execution event")
 
         if result.get("blocked"):
             _log_security(
