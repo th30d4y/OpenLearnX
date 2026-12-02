@@ -182,10 +182,11 @@ def get_dev_fallback_secret(name: str) -> str:
     # Generate new secret and persist it
     new_secret = os.urandom(32).hex()
     try:
-        with open(secret_file, 'w') as f:
+        # Create with 0600 from the start (no window with the default umask) and
+        # O_EXCL so an existing file or symlink at this predictable path is never reused.
+        fd = os.open(secret_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, stat.S_IRUSR | stat.S_IWUSR)
+        with os.fdopen(fd, 'w') as f:
             f.write(new_secret)
-        # Set restrictive permissions (owner read/write only)
-        os.chmod(secret_file, stat.S_IRUSR | stat.S_IWUSR)
     except Exception:
         pass  # If we can't persist, just return the generated secret
     return new_secret
@@ -196,6 +197,9 @@ try:
     _jwt_secret_key = get_required_secret('JWT_SECRET_KEY', 'JWT secret key')
     _admin_token = get_required_secret('ADMIN_TOKEN', 'Admin authentication token')
 except MissingSecretError as e:
+    if os.getenv('FLASK_ENV', '').strip().lower() != 'development':
+        # Never run a non-development deployment on auto-generated secrets.
+        raise
     print(f"⚠️ SECURITY WARNING: {e}")
     print("⚠️ Using persistent development secrets. Set proper secrets in production!")
     _secret_key = os.getenv('SECRET_KEY') or get_dev_fallback_secret('secret_key')
