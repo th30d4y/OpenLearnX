@@ -294,6 +294,20 @@ def _is_code_submission_path(path):
     return any(path.startswith(prefix) for prefix in CODE_SUBMISSION_PATH_PREFIXES)
 
 
+def _get_client_ip():
+    """Client IP for firewall rules and audit logs.
+
+    X-Forwarded-For is client-controlled, so it is only honoured when the
+    deployment explicitly says it runs behind a trusted proxy
+    (TRUST_PROXY_HEADERS=true). Otherwise the socket address is used.
+    """
+    if os.getenv("TRUST_PROXY_HEADERS", "").strip().lower() in {"1", "true", "yes"}:
+        forwarded = request.headers.get("X-Forwarded-For", "")
+        if forwarded:
+            return forwarded.split(",")[0].strip()
+    return request.remote_addr or "unknown"
+
+
 def _detect_suspicious_payload(payload_text):
     if not payload_text:
         return []
@@ -359,7 +373,7 @@ def enforce_manual_firewall_rules():
         if db is None:
             return None
 
-        ip = request.headers.get("X-Forwarded-For", "").split(",")[0].strip() if request.headers.get("X-Forwarded-For") else (request.remote_addr or "unknown")
+        ip = _get_client_ip()
         method = request.method
         path = request.path
 
@@ -484,7 +498,7 @@ def write_request_audit_log(response):
         start = getattr(g, "request_start_time", None)
         duration_ms = int((time.time() - start) * 1000) if start else 0
 
-        ip = request.headers.get("X-Forwarded-For", "").split(",")[0].strip() if request.headers.get("X-Forwarded-For") else (request.remote_addr or "unknown")
+        ip = _get_client_ip()
         suspicious_matches = getattr(g, "suspicious_matches", [])
         suspicious = len(suspicious_matches) > 0
         request_payload_preview = getattr(g, "request_payload_preview", "")
