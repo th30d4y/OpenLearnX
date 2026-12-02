@@ -278,6 +278,18 @@ SUSPICIOUS_PAYLOAD_PATTERNS = [
 ]
 
 
+# Routes whose bodies are user-written source code. HTML, SQL and file paths are
+# normal there, so the pattern scan would only produce false positives.
+CODE_SUBMISSION_PATH_PREFIXES = (
+    "/api/compiler",
+    "/api/exam/submit-solution",
+)
+
+
+def _is_code_submission_path(path):
+    return any(path.startswith(prefix) for prefix in CODE_SUBMISSION_PATH_PREFIXES)
+
+
 def _detect_suspicious_payload(payload_text):
     if not payload_text:
         return []
@@ -454,7 +466,8 @@ def capture_request_start_and_payload():
     g.request_form_payload = request_form
     g.request_headers_snapshot = request_headers
 
-    g.suspicious_matches = _detect_suspicious_payload(raw_payload)
+    if not _is_code_submission_path(request.path):
+        g.suspicious_matches = _detect_suspicious_payload(raw_payload)
 
 
 @app.after_request
