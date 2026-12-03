@@ -41,7 +41,7 @@ pydantic==2.14.4
 pydantic_core==2.50.5
 PyJWT==2.15.1
 pymongo==4.20.2
-python-dateutil==2.9.0.post0
+python-dateutil==4.0.0
 python-dotenv==1.2.4
 pyunormalize==17.0.0
 regex==2026.11.25
