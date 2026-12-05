@@ -1,0 +1,362 @@
+[
+  {
+    "id": "easy_1",
+    "question": "What is the capital of France?",
+    "incorrect_answers": [
+      "London",
+      "Berlin",
+      "Madrid"
+    ],
+    "correct_answer": "Paris",
+    "difficulty": "easy",
+    "category": "Geography"
+  },
+  {
+    "id": "easy_2",
+    "question": "Which programming language is known for its simplicity and readability?",
+    "incorrect_answers": [
+      "C++",
+      "Assembly",
+      "Java"
+    ],
+    "correct_answer": "Python",
+    "difficulty": "easy",
+    "category": "Programming"
+  },
+  {
+    "id": "easy_3",
+    "question": "What does HTML stand for?",
+    "incorrect_answers": [
+      "High Tech Modern Language",
+      "Home Tool Markup Language",
+      "Hyperlink Text Language"
+    ],
+    "correct_answer": "HyperText Markup Language",
+    "difficulty": "easy",
+    "category": "Web Development"
+  },
+  {
+    "id": "easy_4",
+    "question": "Which of these is a web browser?",
+    "incorrect_answers": [
+      "Microsoft Word",
+      "Adobe Photoshop",
+      "Spotify"
+    ],
+    "correct_answer": "Google Chrome",
+    "difficulty": "easy",
+    "category": "Technology"
+  },
+  {
+    "id": "easy_5",
+    "question": "What is 2 + 2?",
+    "incorrect_answers": [
+      "3",
+      "5",
+      "6"
+    ],
+    "correct_answer": "4",
+    "difficulty": "easy",
+    "category": "Mathematics"
+  },
+  {
+    "id": "easy_6",
+    "question": "Which planet is closest to the Sun?",
+    "incorrect_answers": [
+      "Venus",
+      "Earth",
+      "Mars"
+    ],
+    "correct_answer": "Mercury",
+    "difficulty": "easy",
+    "category": "Science"
+  },
+  {
+    "id": "easy_7",
+    "question": "What does CSS stand for?",
+    "incorrect_answers": [
+      "Computer Style Sheets",
+      "Creative Style Sheets",
+      "Colorful Style Sheets"
+    ],
+    "correct_answer": "Cascading Style Sheets",
+    "difficulty": "easy",
+    "category": "Web Development"
+  },
+  {
+    "id": "easy_8",
+    "question": "Which company developed the iPhone?",
+    "incorrect_answers": [
+      "Google",
+      "Microsoft",
+      "Samsung"
+    ],
+    "correct_answer": "Apple",
+    "difficulty": "easy",
+    "category": "Technology"
+  },
+  {
+    "id": "easy_9",
+    "question": "What is the largest ocean on Earth?",
+    "incorrect_answers": [
+      "Atlantic",
+      "Indian",
+      "Arctic"
+    ],
+    "correct_answer": "Pacific",
+    "difficulty": "easy",
+    "category": "Geography"
+  },
+  {
+    "id": "easy_10",
+    "question": "Which data type stores whole numbers in programming?",
+    "incorrect_answers": [
+      "float",
+      "string",
+      "boolean"
+    ],
+    "correct_answer": "integer",
+    "difficulty": "easy",
+    "category": "Programming"
+  },
+  {
+    "id": "medium_1",
+    "question": "What does API stand for?",
+    "incorrect_answers": [
+      "Advanced Programming Interface",
+      "Automated Program Integration",
+      "Applied Programming Instructions"
+    ],
+    "correct_answer": "Application Programming Interface",
+    "difficulty": "medium",
+    "category": "Programming"
+  },
+  {
+    "id": "medium_2",
+    "question": "In machine learning, what does 'overfitting' mean?",
+    "incorrect_answers": [
+      "Model performs well on all data",
+      "Model is too simple",
+      "Model trains too quickly"
+    ],
+    "correct_answer": "Model memorizes training data but fails on new data",
+    "difficulty": "medium",
+    "category": "Machine Learning"
+  },
+  {
+    "id": "medium_3",
+    "question": "Which HTTP status code indicates 'Not Found'?",
+    "incorrect_answers": [
+      "200",
+      "500",
+      "403"
+    ],
+    "correct_answer": "404",
+    "difficulty": "medium",
+    "category": "Web Development"
+  },
+  {
+    "id": "medium_4",
+    "question": "What is the primary purpose of a database index?",
+    "incorrect_answers": [
+      "Store data",
+      "Backup data",
+      "Encrypt data"
+    ],
+    "correct_answer": "Speed up data retrieval",
+    "difficulty": "medium",
+    "category": "Database"
+  },
+  {
+    "id": "medium_5",
+    "question": "In React, what is a component?",
+    "incorrect_answers": [
+      "A CSS framework",
+      "A database table",
+      "A server endpoint"
+    ],
+    "correct_answer": "A reusable piece of UI",
+    "difficulty": "medium",
+    "category": "React"
+  },
+  {
+    "id": "medium_6",
+    "question": "What does CPU stand for?",
+    "incorrect_answers": [
+      "Computer Programming Unit",
+      "Central Program Unit",
+      "Control Program Utility"
+    ],
+    "correct_answer": "Central Processing Unit",
+    "difficulty": "medium",
+    "category": "Hardware"
+  },
+  {
+    "id": "medium_7",
+    "question": "Which sorting algorithm has the best average time complexity?",
+    "incorrect_answers": [
+      "Bubble Sort",
+      "Selection Sort",
+      "Insertion Sort"
+    ],
+    "correct_answer": "Quick Sort",
+    "difficulty": "medium",
+    "category": "Algorithms"
+  },
+  {
+    "id": "medium_8",
+    "question": "What is the difference between '==' and '===' in JavaScript?",
+    "incorrect_answers": [
+      "No difference",
+      "=== is for strings only",
+      "== is deprecated"
+    ],
+    "correct_answer": "=== checks type and value, == only checks value",
+    "difficulty": "medium",
+    "category": "JavaScript"
+  },
+  {
+    "id": "medium_9",
+    "question": "In SQL, what does JOIN do?",
+    "incorrect_answers": [
+      "Creates a new table",
+      "Deletes records",
+      "Updates data"
+    ],
+    "correct_answer": "Combines rows from multiple tables",
+    "difficulty": "medium",
+    "category": "Database"
+  },
+  {
+    "id": "medium_10",
+    "question": "What is the purpose of version control systems like Git?",
+    "incorrect_answers": [
+      "Code compilation",
+      "Database management",
+      "User interface design"
+    ],
+    "correct_answer": "Track changes in source code",
+    "difficulty": "medium",
+    "category": "Development Tools"
+  },
+  {
+    "id": "hard_1",
+    "question": "What is the time complexity of binary search?",
+    "incorrect_answers": [
+      "O(n)",
+      "O(n²)",
+      "O(n log n)"
+    ],
+    "correct_answer": "O(log n)",
+    "difficulty": "hard",
+    "category": "Algorithms"
+  },
+  {
+    "id": "hard_2",
+    "question": "Which design pattern ensures a class has only one instance?",
+    "incorrect_answers": [
+      "Factory",
+      "Observer",
+      "Strategy"
+    ],
+    "correct_answer": "Singleton",
+    "difficulty": "hard",
+    "category": "Design Patterns"
+  },
+  {
+    "id": "hard_3",
+    "question": "In distributed systems, what is the CAP theorem?",
+    "incorrect_answers": [
+      "Consistency, Availability, Performance",
+      "Concurrency, Atomicity, Persistence",
+      "Caching, Authentication, Privacy"
+    ],
+    "correct_answer": "Consistency, Availability, Partition tolerance",
+    "difficulty": "hard",
+    "category": "Distributed Systems"
+  },
+  {
+    "id": "hard_4",
+    "question": "What is the space complexity of merge sort?",
+    "incorrect_answers": [
+      "O(1)",
+      "O(log n)",
+      "O(n²)"
+    ],
+    "correct_answer": "O(n)",
+    "difficulty": "hard",
+    "category": "Algorithms"
+  },
+  {
+    "id": "hard_5",
+    "question": "In functional programming, what is a closure?",
+    "incorrect_answers": [
+      "A loop structure",
+      "A data type",
+      "A compilation step"
+    ],
+    "correct_answer": "A function that captures variables from its scope",
+    "difficulty": "hard",
+    "category": "Programming Concepts"
+  },
+  {
+    "id": "hard_6",
+    "question": "What is the purpose of hash table collision resolution?",
+    "incorrect_answers": [
+      "Increase memory usage",
+      "Slow down operations",
+      "Reduce security"
+    ],
+    "correct_answer": "Handle multiple keys mapping to the same slot",
+    "difficulty": "hard",
+    "category": "Data Structures"
+  },
+  {
+    "id": "hard_7",
+    "question": "In microservices architecture, what is service discovery?",
+    "incorrect_answers": [
+      "Database replication",
+      "Load balancing",
+      "Code deployment"
+    ],
+    "correct_answer": "Mechanism for services to find and communicate with each other",
+    "difficulty": "hard",
+    "category": "Architecture"
+  },
+  {
+    "id": "hard_8",
+    "question": "What is the difference between TCP and UDP?",
+    "incorrect_answers": [
+      "UDP is faster but unreliable",
+      "TCP is for web only",
+      "No significant difference"
+    ],
+    "correct_answer": "TCP is reliable and connection-oriented, UDP is fast but unreliable",
+    "difficulty": "hard",
+    "category": "Networking"
+  },
+  {
+    "id": "hard_9",
+    "question": "In machine learning, what is the curse of dimensionality?",
+    "incorrect_answers": [
+      "Too much training data",
+      "Overly complex models",
+      "Hardware limitations"
+    ],
+    "correct_answer": "Performance degradation as feature dimensions increase",
+    "difficulty": "hard",
+    "category": "Machine Learning"
+  },
+  {
+    "id": "hard_10",
+    "question": "What is eventual consistency in distributed databases?",
+    "incorrect_answers": [
+      "Data is always consistent",
+      "Consistency is never achieved",
+      "Only one node has data"
+    ],
+    "correct_answer": "System will become consistent over time without continuous input",
+    "difficulty": "hard",
+    "category": "Distributed Systems"
+  }
+]
