@@ -329,7 +329,7 @@ export function DashboardStatsOverview() {
               <div className="relative">
                 <img 
                   src={userProfile?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${userProfile?.user_id || 'default'}`}
-                  alt="User Avatar"
+                  alt=""
                   className="w-12 h-12 rounded-full border-2 border-purple-600"
                 />
                 {stats.coding_streak > 0 && (
@@ -615,7 +615,7 @@ export function DashboardStatsOverview() {
                     </div>
                     <img 
                       src={entry.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${entry.user_id}`}
-                      alt={entry.username}
+                      alt=""
                       className="w-8 h-8 rounded-full"
                     />
                   </div>

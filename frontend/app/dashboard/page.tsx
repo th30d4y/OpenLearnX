@@ -518,7 +518,7 @@ export default function DashboardPage() {
                       {profileData.avatar ? (
                         <img
                           src={profileData.avatar}
-                          alt="Avatar"
+                          alt=""
                           className="w-24 h-24 rounded-full mx-auto mb-4 border-4 border-border object-cover"
                         />
                       ) : (
