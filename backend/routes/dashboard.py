@@ -203,7 +203,7 @@ def get_comprehensive_stats():
             })
         
         # ✅ CALCULATE STATISTICS FROM ONLY REAL DATA
-        current_time = datetime.now()
+        current_time = datetime.now(timezone.utc)
         
         # Real calculations (no fake data)
         total_xp = calculate_real_total_xp(courses, quizzes, coding_submissions, achievements)
@@ -799,30 +799,46 @@ def calculate_real_total_xp(courses, quizzes, submissions, achievements):
     logger.info(f"📊 Real XP calculation: courses={course_xp}, quizzes={quiz_xp}, coding={coding_xp}, achievements={achievement_xp}, total={total}")
     return total
 
+def to_utc_datetime(value):
+    """Parse dashboard timestamps, treating naive database values as UTC."""
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value[:-1] + "+00:00" if value.endswith("Z") else value)
+        except ValueError:
+            return None
+    if not isinstance(value, datetime):
+        return None
+    if value.utcoffset() is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def activity_timestamps(courses, quizzes, submissions):
+    for records, field in (
+        (courses, "completed_at"),
+        (quizzes, "completed_at"),
+        (submissions, "submitted_at"),
+    ):
+        for record in records:
+            timestamp = to_utc_datetime(record.get(field))
+            if timestamp is not None:
+                yield timestamp
+
+
 def calculate_real_coding_streak(submissions):
     """Calculate coding streak from ONLY real submissions"""
     if not submissions:
         return 0
 
-    # Normalise every timestamp (datetime or ISO string) to a date first, so mixed
-    # types cannot break sorting and unparseable values are skipped.
-    submission_dates = set()
-    for submission in submissions:
-        submission_date = submission.get('submitted_at')
-        if isinstance(submission_date, str):
-            try:
-                submission_date = datetime.fromisoformat(submission_date).date()
-            except Exception:
-                continue
-        elif isinstance(submission_date, datetime):
-            submission_date = submission_date.date()
-        else:
-            continue
-        submission_dates.add(submission_date)
+    submission_dates = {
+        timestamp.date()
+        for submission in submissions
+        if (timestamp := to_utc_datetime(submission.get('submitted_at'))) is not None
+    }
 
     # A streak stays alive until the end of today: if there is no submission
     # today yet, start counting from yesterday.
-    current_date = datetime.now().date()
+    current_date = datetime.now(timezone.utc).date()
     if current_date not in submission_dates:
         current_date -= timedelta(days=1)
 
@@ -834,35 +850,14 @@ def calculate_real_coding_streak(submissions):
     return streak
 
 def calculate_real_weekly_activity(courses, quizzes, submissions):
-    """Calculate weekly activity from ONLY real MongoDB data"""
-    current_date = datetime.now()
-    weekly_activity = []
-    
-    for i in range(7):
-        day_start = current_date - timedelta(days=6-i)
-        day_start = day_start.replace(hour=0, minute=0, second=0, microsecond=0)
-        day_end = day_start + timedelta(days=1)
-        
-        activity_count = 0
-        
-        # Count ONLY real activities
-        for course in courses:
-            completed_at = course.get('completed_at')
-            if completed_at and isinstance(completed_at, datetime) and day_start <= completed_at < day_end:
-                activity_count += 1
-        
-        for quiz in quizzes:
-            completed_at = quiz.get('completed_at')
-            if completed_at and isinstance(completed_at, datetime) and day_start <= completed_at < day_end:
-                activity_count += 1
-        
-        for submission in submissions:
-            submitted_at = submission.get('submitted_at')
-            if submitted_at and isinstance(submitted_at, datetime) and day_start <= submitted_at < day_end:
-                activity_count += 1
-        
-        weekly_activity.append(activity_count)
-    
+    """Count real activity over the last seven UTC calendar days."""
+    today = datetime.now(timezone.utc).date()
+    weekly_activity = [0] * 7
+    for timestamp in activity_timestamps(courses, quizzes, submissions):
+        days_ago = (today - timestamp.date()).days
+        if 0 <= days_ago < 7:
+            weekly_activity[6 - days_ago] += 1
+
     logger.info(f"📊 Real weekly activity: {weekly_activity}")
     return weekly_activity
 
@@ -894,29 +889,14 @@ def calculate_real_global_rank(user_stats, user_id, total_xp=None):
         return 0
 
 def calculate_real_monthly_completed(courses, quizzes, submissions, current_time):
-    """Calculate monthly completions from ONLY real data"""
-    current_month = current_time.month
-    current_year = current_time.year
-    completed = 0
-    
-    for course in courses:
-        completed_at = course.get('completed_at')
-        if (completed_at and isinstance(completed_at, datetime) and 
-            completed_at.month == current_month and completed_at.year == current_year):
-            completed += 1
-    
-    for quiz in quizzes:
-        completed_at = quiz.get('completed_at')
-        if (completed_at and isinstance(completed_at, datetime) and 
-            completed_at.month == current_month and completed_at.year == current_year):
-            completed += 1
-    
-    for submission in submissions:
-        submitted_at = submission.get('submitted_at')
-        if (submitted_at and isinstance(submitted_at, datetime) and 
-            submitted_at.month == current_month and submitted_at.year == current_year):
-            completed += 1
-    
+    """Count real completions in the current UTC calendar month."""
+    current_time = to_utc_datetime(current_time)
+    month = (current_time.year, current_time.month)
+    completed = sum(
+        (timestamp.year, timestamp.month) == month
+        for timestamp in activity_timestamps(courses, quizzes, submissions)
+    )
+
     logger.info(f"📊 Real monthly completed: {completed} this month")
     return completed
 
