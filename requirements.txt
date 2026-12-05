@@ -36,7 +36,7 @@ numpy==2.5.5
 packaging==26.4
 parsimonious==0.11.0
 propcache==0.5.4
-pycryptodome==3.23.0
+pycryptodome==4.6.0
 pydantic==2.14.4
 pydantic_core==2.50.5
 PyJWT==2.15.1
