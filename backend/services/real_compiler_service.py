@@ -464,6 +464,10 @@ class RealCompilerService:
         self.start_execution_worker()
 
     def _get_docker_client(self):
+        if os.getenv("ENABLE_CODE_EXECUTION", "true").strip().lower() in ("0", "false", "no"):
+            self.docker_available = False
+            self.client = None
+            return None
         if self.client is None:
             try:
                 self.client = docker.from_env()

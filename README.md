@@ -1,5 +1,9 @@
 # OpenLearnX
-[![Self-Hosted Git](https://img.shields.io/badge/Self--Hosted-Gitea-green?style=flat-square\&logo=gitea\&logoColor=white)](https://git.w4nn4d13.tech/0x5t4l1n/OpenLearnX)
+
+[![CI](https://github.com/th30d4y/OpenLearnX/actions/workflows/ci.yml/badge.svg)](https://github.com/th30d4y/OpenLearnX/actions/workflows/ci.yml)
+[![Docker Package](https://github.com/th30d4y/OpenLearnX/actions/workflows/package.yml/badge.svg)](https://github.com/th30d4y/OpenLearnX/actions/workflows/package.yml)
+[![GHCR Package](https://img.shields.io/badge/ghcr.io-th30d4y%2Fopenlearnx-blue?logo=docker)](https://github.com/th30d4y/OpenLearnX/pkgs/container/openlearnx)
+[![Self-Hosted Git](https://img.shields.io/badge/Self--Hosted-Gitea-green?style=flat-square&logo=gitea&logoColor=white)](https://git.w4nn4d13.tech/0x5t4l1n/OpenLearnX)
 
 
 **OpenLearnX** is an open-source, decentralized learning and assessment platform that combines adaptive AI-driven quizzes, real-time code execution, and blockchain-based NFT certificates to create a transparent, verifiable, and personalized educational experience.
@@ -128,11 +132,82 @@ pnpm run dev      # http://localhost:3000
 
 See [QUICK_START.md](./QUICK_START.md) for the full walkthrough and troubleshooting tips.
 
-## Docker
+## Docker & GHCR Self-Hosting
+
+OpenLearnX is published as an official multi-service container image on GitHub Container Registry (`linux/amd64`, running Next.js standalone, Flask/Gunicorn, and Nginx as non-root `appuser` on port `8080`).
+
+### Pull from GHCR
 
 ```bash
-docker compose up --build
+docker pull ghcr.io/th30d4y/openlearnx:latest
 ```
+
+Available tags:
+- `latest` — latest validated build from `main`
+- `sha-<commit>` — immutable commit-specific build
+- `vX.Y.Z` — semantic version releases from `v*.*.*` Git tags
+
+### Self-host with Docker Compose
+
+1. Copy `.env.example` to `.env` and populate strong random secrets:
+
+```bash
+cp .env.example .env
+# Generate secrets with: openssl rand -hex 32
+```
+
+2. Start OpenLearnX, MongoDB, and Redis:
+
+```bash
+docker compose up -d
+```
+
+3. Access the platform at `http://127.0.0.1:8080` (bound to localhost by default).
+
+To build from local source instead of pulling from GHCR:
+
+```bash
+docker compose up -d --build
+```
+
+### Required Environment Variables
+
+| Variable | Description |
+|----------|-------------|
+| `SECRET_KEY` | Flask session secret (required in production) |
+| `JWT_SECRET_KEY` | JWT signing key (required in production) |
+| `ADMIN_TOKEN` | Admin API authentication token (required in production) |
+| `MONGO_INITDB_ROOT_USERNAME` | MongoDB root username (default: `openlearnx`) |
+| `MONGO_INITDB_ROOT_PASSWORD` | MongoDB root password (required) |
+
+Optional AI keys (`OPENAI_API_KEY`, `GEMINI_API_KEY`) can also be set in `.env`.
+
+### Database & Storage Configuration
+
+- **MongoDB (`mongo:7`)** and **Redis (`redis:7-alpine`)** run on the internal `openlearnx-network` bridge with no host ports exposed.
+- Persistent volumes: `mongodb_data` (`/data/db`), `redis_data` (`/data`), `app_uploads` (`/app/uploads`), and `app_logs` (`/app/logs`).
+
+### Optional Blockchain (Local Anvil)
+
+To enable the local Foundry Anvil test network (`http://127.0.0.1:8545`, Chain ID `31337`):
+
+```bash
+docker compose --profile blockchain up -d
+```
+
+Never commit real wallet private keys (`MINTER_PRIVATE_KEY`, `DEPLOYER_PRIVATE_KEY`) to `.env.example` or version control.
+
+### Security Requirements
+
+- The application container runs as non-root user `appuser` (`UID 10001`).
+- The host Docker socket is **not** mounted; `ENABLE_CODE_EXECUTION=false` is set by default in container deployments so arbitrary code execution remains disabled unless an isolated execution service is configured.
+- Production deployments refuse to start without explicit `SECRET_KEY`, `JWT_SECRET_KEY`, and `ADMIN_TOKEN`.
+
+### Troubleshooting
+
+- **`SECRET_KEY` / `MissingSecretError` on startup:** Ensure `.env` exists and defines `SECRET_KEY`, `JWT_SECRET_KEY`, `ADMIN_TOKEN`, and `MONGO_INITDB_ROOT_PASSWORD`.
+- **Health check failing (`503` on `/api/health`):** Check `docker compose logs mongodb openlearnx` to confirm MongoDB is healthy and credentials match.
+- **GHCR pull denied:** Verify `ghcr.io/th30d4y/openlearnx` package visibility is set to **Public** in GitHub Package settings.
 
 ## Project Structure
 
