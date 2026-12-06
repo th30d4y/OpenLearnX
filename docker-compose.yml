@@ -1,59 +1,83 @@
-version: '3.8'
-
 services:
-  # Main OpenLearnX Application
   openlearnx:
+    image: ghcr.io/th30d4y/openlearnx:latest
     build:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "80:80"
+      - "127.0.0.1:${OPENLEARNX_PORT:-8080}:8080"
     environment:
-      - DATABASE_URL=postgresql://postgres:openlearnx123@postgres:5432/openlearnx
-      - REDIS_URL=redis://redis:6379
-      - FLASK_ENV=production
-      - NODE_ENV=production
-      - TF_CPP_MIN_LOG_LEVEL=2
+      FLASK_ENV: ${FLASK_ENV:-production}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?Set ADMIN_TOKEN in .env}
+      MONGODB_URI: mongodb://${MONGO_INITDB_ROOT_USERNAME:-openlearnx}:${MONGO_INITDB_ROOT_PASSWORD:?Set MONGO_INITDB_ROOT_PASSWORD in .env}@mongodb:27017/openlearnx?authSource=admin
+      REDIS_URL: redis://redis:6379/0
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://127.0.0.1:8080,http://localhost:8080}
+      ENABLE_CODE_EXECUTION: ${ENABLE_CODE_EXECUTION:-false}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      WEB3_PROVIDER_URL: ${WEB3_PROVIDER_URL:-}
+      CONTRACT_ADDRESS: ${CONTRACT_ADDRESS:-}
+      MINTER_PRIVATE_KEY: ${MINTER_PRIVATE_KEY:-}
+      DEPLOYER_PRIVATE_KEY: ${DEPLOYER_PRIVATE_KEY:-}
     depends_on:
-      postgres:
+      mongodb:
         condition: service_healthy
       redis:
-        condition: service_started
-    restart: unless-stopped
-    networks:
-      - openlearnx-network
+        condition: service_healthy
     volumes:
       - app_uploads:/app/uploads
       - app_logs:/app/logs
-
-  # PostgreSQL Database
-  postgres:
-    image: postgres:15-alpine
-    environment:
-      POSTGRES_DB: openlearnx
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: openlearnx123
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
     restart: unless-stopped
     networks:
       - openlearnx-network
 
-  # Redis Cache
+  mongodb:
+    image: mongo:7
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-openlearnx}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:?Set MONGO_INITDB_ROOT_PASSWORD in .env}
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+    networks:
+      - openlearnx-network
+
   redis:
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis_data:/data
-    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+    networks:
+      - openlearnx-network
+
+  anvil:
+    image: ghcr.io/foundry-rs/foundry:latest
+    profiles:
+      - blockchain
+    entrypoint: ["anvil"]
+    command: ["--host", "0.0.0.0", "--port", "8545", "--chain-id", "31337"]
+    ports:
+      - "127.0.0.1:8545:8545"
+    healthcheck:
+      test: ["CMD", "cast", "chain-id", "--rpc-url", "http://127.0.0.1:8545"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     restart: unless-stopped
     networks:
       - openlearnx-network
@@ -63,7 +87,7 @@ networks:
     driver: bridge
 
 volumes:
-  postgres_data:
+  mongodb_data:
   redis_data:
   app_uploads:
   app_logs:

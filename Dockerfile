@@ -1,160 +1,202 @@
-# Multi-stage Dockerfile for OpenLearnX Platform
-FROM node:26-alpine AS frontend-builder
+# syntax=docker/dockerfile:1.7
 
-# Build Frontend
+# ---------------------------------------------------------------------------
+# Stage 1: frontend-builder — Next.js standalone production build (Node 24)
+# ---------------------------------------------------------------------------
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS frontend-builder
+
 WORKDIR /app/frontend
-COPY frontend/package.json frontend/pnpm-lock.yaml* ./
-RUN corepack enable pnpm && pnpm install --frozen-lockfile
+COPY frontend/package.json frontend/pnpm-lock.yaml ./
+
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
+    corepack enable pnpm && pnpm install --frozen-lockfile --ignore-scripts
 
 COPY frontend/ ./
 ENV NEXT_TELEMETRY_DISABLED=1
+ARG NEXT_PUBLIC_BACKEND_URL=
+ENV NEXT_PUBLIC_BACKEND_URL=${NEXT_PUBLIC_BACKEND_URL}
+
 RUN pnpm run build
 
-# Main Python image with everything
-FROM python:3.15-slim
+# ---------------------------------------------------------------------------
+# Stage 2: backend-builder — Python 3.12 virtualenv with compiled wheels
+# ---------------------------------------------------------------------------
+FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS backend-builder
 
-# Set environment variables
-ENV PYTHONDONTWRITEBYTECODE=1
-ENV PYTHONUNBUFFERED=1
-ENV TF_CPP_MIN_LOG_LEVEL=2
-ENV NODE_ENV=production
-ENV NEXT_TELEMETRY_DISABLED=1
-
-# Install system dependencies (Python + Node.js)
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-        gcc \
-        g++ \
-        libpq-dev \
-        curl \
-        wget \
-        ca-certificates \
-        gnupg \
-        nginx \
-        supervisor \
-    && curl -fsSL https://deb.nodesource.com/setup_18.x | bash - \
-    && apt-get install -y nodejs \
-    && npm install -g pnpm \
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential \
     && rm -rf /var/lib/apt/lists/*
 
-# Set work directory
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:${PATH}"
+
+COPY requirements.txt /tmp/requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir -r /tmp/requirements.txt
+
+# ---------------------------------------------------------------------------
+# Stage 3: runtime — Minimal non-root multi-service container (Node 22 + Py 3.12)
+# ---------------------------------------------------------------------------
+FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS runtime
+
+LABEL org.opencontainers.image.title="OpenLearnX" \
+      org.opencontainers.image.description="AI-powered interactive learning platform with Next.js, Flask, MongoDB, and optional Web3 certificates" \
+      org.opencontainers.image.url="https://github.com/th30d4y/OpenLearnX" \
+      org.opencontainers.image.source="https://github.com/th30d4y/OpenLearnX" \
+      org.opencontainers.image.licenses="Apache-2.0"
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    TF_CPP_MIN_LOG_LEVEL=2 \
+    NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    ENABLE_CODE_EXECUTION=false \
+    PATH="/opt/venv/bin:${PATH}"
+
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        nginx \
+        supervisor \
+    && rm -rf /var/lib/apt/lists/*
+
+# Consistent Node.js 22 runtime binary matching frontend-builder
+COPY --from=frontend-builder /usr/local/bin/node /usr/local/bin/node
+
+# Python virtualenv without build-essential
+COPY --from=backend-builder /opt/venv /opt/venv
+
 WORKDIR /app
 
-# Copy and install Python dependencies
-COPY backend/requirements.txt ./backend/
-RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir -r backend/requirements.txt
-
-# Copy backend code
 COPY backend/ ./backend/
-
-# Copy built frontend from previous stage
 COPY --from=frontend-builder /app/frontend/.next/standalone ./frontend/
 COPY --from=frontend-builder /app/frontend/.next/static ./frontend/.next/static
 COPY --from=frontend-builder /app/frontend/public ./frontend/public
 
-# Create necessary directories
-RUN mkdir -p /var/log/supervisor \
-    && mkdir -p /app/logs \
-    && mkdir -p /app/uploads
+# Non-root user & writable runtime directories
+RUN groupadd -g 10001 -r appuser \
+    && useradd -u 10001 -r -g appuser -d /app -s /usr/sbin/nologin appuser \
+    && mkdir -p /app/logs /app/uploads /var/log/supervisor /var/lib/nginx/body /var/lib/nginx/proxy /var/log/nginx /tmp/nginx \
+    && chown -R appuser:appuser /app /var/log/supervisor /var/lib/nginx /var/log/nginx /tmp/nginx
 
-# Configure Nginx
-COPY <<EOF /etc/nginx/sites-available/openlearnx
-server {
-    listen 80;
-    server_name localhost;
+# Nginx configuration (non-root port 8080, preserves /api/ prefix)
+COPY <<'EOF' /etc/nginx/nginx.conf
+worker_processes auto;
+pid /tmp/nginx/nginx.pid;
+error_log /var/log/nginx/error.log warn;
 
-    # Frontend
-    location / {
-        proxy_pass http://127.0.0.1:3000;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-    }
+events {
+    worker_connections 1024;
+}
 
-    # Backend API
-    location /api/ {
-        proxy_pass http://127.0.0.1:5000/;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-    }
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+    access_log /var/log/nginx/access.log;
 
-    # Health check
-    location /health {
-        access_log off;
-        return 200 "healthy\\n";
-        add_header Content-Type text/plain;
+    client_body_temp_path /tmp/nginx/client_body;
+    proxy_temp_path /tmp/nginx/proxy;
+    fastcgi_temp_path /tmp/nginx/fastcgi;
+    uwsgi_temp_path /tmp/nginx/uwsgi;
+    scgi_temp_path /tmp/nginx/scgi;
+
+    sendfile on;
+    keepalive_timeout 65;
+
+    server {
+        listen 8080;
+        server_name _;
+
+        location / {
+            proxy_pass http://127.0.0.1:3000;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection "upgrade";
+        }
+
+        location /api/ {
+            proxy_pass http://127.0.0.1:5000;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+
+        location = /health {
+            access_log off;
+            return 200 "healthy\n";
+            add_header Content-Type text/plain;
+        }
     }
 }
 EOF
 
-RUN ln -s /etc/nginx/sites-available/openlearnx /etc/nginx/sites-enabled/ \
-    && rm /etc/nginx/sites-enabled/default
-
-# Configure Supervisor
-COPY <<EOF /etc/supervisor/conf.d/openlearnx.conf
+# Supervisor configuration (non-root appuser with graceful SIGTERM handling)
+COPY <<'EOF' /etc/supervisor/conf.d/openlearnx.conf
 [supervisord]
 nodaemon=true
-user=root
+user=appuser
 logfile=/var/log/supervisor/supervisord.log
-pidfile=/var/run/supervisord.pid
+pidfile=/tmp/supervisord.pid
 
 [program:nginx]
-command=nginx -g "daemon off;"
+command=/usr/sbin/nginx -g "daemon off;"
 autostart=true
 autorestart=true
-stderr_logfile=/var/log/supervisor/nginx.err.log
-stdout_logfile=/var/log/supervisor/nginx.out.log
+stopsignal=QUIT
+stopwaitsecs=10
+stderr_logfile=/dev/stderr
+stderr_logfile_maxbytes=0
+stdout_logfile=/dev/stdout
+stdout_logfile_maxbytes=0
 
 [program:backend]
-command=gunicorn --bind 127.0.0.1:5000 --workers 4 --timeout 120 main:app
+command=/opt/venv/bin/gunicorn --bind 127.0.0.1:5000 --workers 2 --timeout 120 --graceful-timeout 15 main:app
 directory=/app/backend
 autostart=true
 autorestart=true
-stderr_logfile=/var/log/supervisor/backend.err.log
-stdout_logfile=/var/log/supervisor/backend.out.log
+stopsignal=TERM
+stopwaitsecs=15
+stderr_logfile=/dev/stderr
+stderr_logfile_maxbytes=0
+stdout_logfile=/dev/stdout
+stdout_logfile_maxbytes=0
 environment=PYTHONPATH="/app/backend"
 
 [program:frontend]
-command=node server.js
+command=/usr/local/bin/node server.js
 directory=/app/frontend
 autostart=true
 autorestart=true
-stderr_logfile=/var/log/supervisor/frontend.err.log
-stdout_logfile=/var/log/supervisor/frontend.out.log
+stopsignal=TERM
+stopwaitsecs=10
+stderr_logfile=/dev/stderr
+stderr_logfile_maxbytes=0
+stdout_logfile=/dev/stdout
+stdout_logfile_maxbytes=0
 environment=PORT="3000",HOSTNAME="127.0.0.1"
 EOF
 
-# Create non-root user
-RUN adduser --disabled-password --gecos '' appuser \
-    && chown -R appuser:appuser /app \
-    && chown -R appuser:appuser /var/log/supervisor
-
-# Health check script
-COPY <<EOF /app/healthcheck.sh
-#!/bin/bash
-curl -f http://127.0.0.1/health && \
-curl -f http://127.0.0.1:3000/ && \
-curl -f http://127.0.0.1:5000/api/health
+COPY <<'EOF' /app/healthcheck.sh
+#!/bin/sh
+set -eu
+curl -fsS http://127.0.0.1:8080/health >/dev/null
+curl -fsS http://127.0.0.1:3000/ >/dev/null
+curl -fsS http://127.0.0.1:5000/api/health >/dev/null
 EOF
 
 RUN chmod +x /app/healthcheck.sh
 
-# Switch to non-root user for app files
 USER appuser
+EXPOSE 8080
 
-# Expose port
-EXPOSE 80
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=10s --start-period=45s --retries=3 \
   CMD /app/healthcheck.sh || exit 1
 
-# Switch back to root for supervisor
-USER root
-
-# Start all services with supervisor
 CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/openlearnx.conf"]
