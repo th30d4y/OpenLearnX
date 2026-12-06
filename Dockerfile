@@ -64,8 +64,11 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
 # Consistent Node.js 22 runtime binary matching frontend-builder
 COPY --from=frontend-builder /usr/local/bin/node /usr/local/bin/node
 
-# Python virtualenv without build-essential
+# Python virtualenv without build-essential or runtime pip
 COPY --from=backend-builder /opt/venv /opt/venv
+RUN rm -rf /opt/venv/lib/python3.12/site-packages/pip* \
+           /usr/local/lib/python3.12/site-packages/pip* \
+           /usr/local/lib/python3.12/ensurepip
 
 WORKDIR /app
 
