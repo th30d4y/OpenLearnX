@@ -178,7 +178,7 @@ jobs:
 
           curl -fsS -X POST http://127.0.0.1:8080/api/auth/login \
             -H 'Content-Type: application/json' \
-            -d "{\"email\":\"${TEST_EMAIL}\",\"password\":\"${TEST_PW}\"}" | grep -q 'access_token'
+            -d "{\"email\":\"${TEST_EMAIL}\",\"password\":\"${TEST_PW}\"}" | grep -q '"token"'
 
       - name: Tear down Docker Compose stack
         if: always()
