@@ -3,7 +3,7 @@ aiohttp==3.14.5
 aiosignal==1.4.0
 annotated-types==0.8.0
 attrs==26.1.0
-bitarray==3.12.4
+bitarray==3.12.5
 blinker==1.9.0
 certifi==2026.11.20
 charset-normalizer==3.5.3
@@ -26,7 +26,7 @@ Flask-JWT-Extended==4.7.4
 frozenlist==1.8.0
 gunicorn==23.0.0
 hexbytes==2.0.0
-idna==3.20
+idna==3.21
 itsdangerous==2.2.0
 Jinja2==3.1.6
 joblib==1.6.0
@@ -45,7 +45,7 @@ pymongo==4.20.2
 python-dateutil==4.0.0
 python-dotenv==1.2.4
 pyunormalize==18.0.0
-regex==2026.11.25
+regex==2026.12.2
 requests==2.34.2
 rlp==5.0.0
 scikit-learn==1.9.1
