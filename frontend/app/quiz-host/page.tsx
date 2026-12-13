@@ -75,6 +75,11 @@ export default function QuizHostPanel() {
 
   const [aiForm, setAiForm] = useState({ topic: '', num_easy: 3, num_medium: 3, num_hard: 2 })
 
+  const hostHeaders = (extra: Record<string, string> = {}) => ({
+    ...extra,
+    'X-Host-Token': (typeof window !== 'undefined' && currentRoom && localStorage.getItem(`quiz_host_token:${currentRoom.room_code}`)) || '',
+  })
+
   const createRoom = async () => {
     try {
       const response = await fetch(`${API_BASE}/api/quizzes/create-room`, {
@@ -84,6 +89,7 @@ export default function QuizHostPanel() {
       })
       const data = await response.json()
       if (data.success) {
+        if (data.host_token) localStorage.setItem(`quiz_host_token:${data.room.room_code}`, data.host_token)
         setCurrentRoom({ ...data.room, status: data.room.status || 'waiting', participants: data.room.participants || [], questions: data.room.questions || [] })
         setActiveTab('questions')
         alert(`Room created! Code: ${data.room.room_code}`)
@@ -104,7 +110,7 @@ export default function QuizHostPanel() {
     try {
       const response = await fetch(`${API_BASE}/api/quizzes/room/${currentRoom.room_code}/add-question`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: hostHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(questionForm),
       })
       const data = await response.json()
@@ -125,7 +131,7 @@ export default function QuizHostPanel() {
     try {
       const response = await fetch(`${API_BASE}/api/quizzes/room/${currentRoom.room_code}/generate-ai-questions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: hostHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(aiForm),
       })
       const data = await response.json()
@@ -144,7 +150,7 @@ export default function QuizHostPanel() {
   const removeQuestion = async (questionId: string) => {
     if (!currentRoom || !confirm('Remove this question?')) return
     try {
-      const response = await fetch(`${API_BASE}/api/quizzes/room/${currentRoom.room_code}/remove-question/${questionId}`, { method: 'DELETE' })
+      const response = await fetch(`${API_BASE}/api/quizzes/room/${currentRoom.room_code}/remove-question/${questionId}`, { method: 'DELETE', headers: hostHeaders() })
       const data = await response.json()
       if (data.success) fetchRoomData()
       else alert(`Error: ${data.error}`)
@@ -156,7 +162,7 @@ export default function QuizHostPanel() {
   const removeParticipant = async (username: string) => {
     if (!currentRoom || !confirm(`Remove ${username} from the quiz?`)) return
     try {
-      const response = await fetch(`${API_BASE}/api/quizzes/room/${currentRoom.room_code}/remove-participant/${username}`, { method: 'DELETE' })
+      const response = await fetch(`${API_BASE}/api/quizzes/room/${currentRoom.room_code}/remove-participant/${username}`, { method: 'DELETE', headers: hostHeaders() })
       const data = await response.json()
       if (data.success) fetchRoomData()
       else alert(`Error: ${data.error}`)
@@ -170,7 +176,7 @@ export default function QuizHostPanel() {
     if ((currentRoom.questions?.length || 0) === 0) { alert('Add questions before starting!'); return }
     if (!confirm('Start the quiz now?')) return
     try {
-      const response = await fetch(`${API_BASE}/api/quizzes/room/${currentRoom.room_code}/start`, { method: 'POST' })
+      const response = await fetch(`${API_BASE}/api/quizzes/room/${currentRoom.room_code}/start`, { method: 'POST', headers: hostHeaders() })
       const data = await response.json()
       if (data.success) { fetchRoomData(); setActiveTab('overview') }
       else alert(`Error: ${data.error}`)
@@ -182,7 +188,7 @@ export default function QuizHostPanel() {
   const endQuiz = async () => {
     if (!currentRoom || !confirm('End the quiz now?')) return
     try {
-      const response = await fetch(`${API_BASE}/api/quizzes/room/${currentRoom.room_code}/end`, { method: 'POST' })
+      const response = await fetch(`${API_BASE}/api/quizzes/room/${currentRoom.room_code}/end`, { method: 'POST', headers: hostHeaders() })
       const data = await response.json()
       if (data.success) fetchRoomData()
       else alert(`Error: ${data.error}`)

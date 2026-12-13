@@ -5,6 +5,9 @@ import uuid
 import random
 import secrets
 import string
+import hashlib
+import hmac
+from functools import wraps
 from activity_logger import log_user_activity, resolve_user_identity
 
 bp = Blueprint('quizzes', __name__)
@@ -20,6 +23,28 @@ def get_ai_service():
     return current_app.config.get('AI_QUIZ_SERVICE')
 
 # ✅ UNIQUE ROOM CODE GENERATOR - Creates random code every time
+def _hash_host_token(token):
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def quiz_host_required(f):
+    """Require the room's host token (X-Host-Token header) for host-only routes."""
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        if request.method == "OPTIONS":
+            return f(*args, **kwargs)
+        token = request.headers.get("X-Host-Token", "")
+        room_code = str(kwargs.get("room_code", "")).upper()
+        if not token or not room_code:
+            return jsonify({"success": False, "error": "Host authentication required"}), 401
+        room = get_db().quiz_rooms.find_one({"room_code": room_code}, {"host_token_hash": 1})
+        stored = (room or {}).get("host_token_hash")
+        if not room or not stored or not hmac.compare_digest(stored, _hash_host_token(token)):
+            return jsonify({"success": False, "error": "Invalid host token"}), 403
+        return f(*args, **kwargs)
+    return wrapper
+
+
 def generate_room_code(length=6):
     """Generate unique random room invitation code"""
     return ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(length))
@@ -148,14 +173,18 @@ def create_quiz_room():
             }
         }
 
+        host_token = secrets.token_urlsafe(32)
+        quiz_room["host_token_hash"] = _hash_host_token(host_token)
         result = db.quiz_rooms.insert_one(quiz_room)
         quiz_room['_id'] = str(result.inserted_id)
+        quiz_room.pop("host_token_hash", None)
 
         print(f"✅ Quiz room created: {room_code} - {room_title} by {host_name}")
 
         return jsonify({
             "success": True,
             "message": "Quiz room created successfully",
+            "host_token": host_token,
             "room": quiz_room
         })
     except Exception as e:
@@ -607,6 +636,7 @@ def generate_ai_quiz():
         return jsonify({"success": False, "error": "An internal error has occurred."}), 500
 
 @bp.route('/room/<room_code>/generate-ai-questions', methods=['POST', 'OPTIONS'])
+@quiz_host_required
 def generate_ai_questions(room_code):
     """Generate AI questions for the quiz room - IMPROVED VERSION"""
     if request.method == "OPTIONS":
@@ -769,6 +799,7 @@ def debug_questions():
 # ===================================================================
 
 @bp.route('/room/<room_code>/add-question', methods=['POST', 'OPTIONS'])
+@quiz_host_required
 def add_question(room_code):
     """Host adds a manual question to the quiz room"""
     if request.method == "OPTIONS":
@@ -834,6 +865,7 @@ def add_question(room_code):
         return jsonify({"success": False, "error": str(e)}), 500
 
 @bp.route('/room/<room_code>/remove-question/<question_id>', methods=['DELETE', 'OPTIONS'])
+@quiz_host_required
 def remove_question(room_code, question_id):
     """Host removes a question from the quiz room"""
     if request.method == "OPTIONS":
@@ -899,6 +931,7 @@ def get_room_info(room_code):
 
         if '_id' in room:
             room['_id'] = str(room['_id'])
+        room.pop('host_token_hash', None)
 
         room['participants_count'] = len(room.get('participants', []))
         room['questions_count'] = len(room.get('questions', []))
@@ -920,6 +953,7 @@ def get_room_info(room_code):
         return jsonify({"success": False, "error": str(e)}), 500
 
 @bp.route('/room/<room_code>/start', methods=['POST', 'OPTIONS'])
+@quiz_host_required
 def start_quiz_room(room_code):
     """Host starts the quiz room"""
     if request.method == "OPTIONS":
@@ -971,6 +1005,7 @@ def start_quiz_room(room_code):
         return jsonify({"success": False, "error": str(e)}), 500
 
 @bp.route('/room/<room_code>/end', methods=['POST', 'OPTIONS'])
+@quiz_host_required
 def end_quiz_room(room_code):
     """Host ends the quiz room"""
     if request.method == "OPTIONS":
@@ -1007,6 +1042,7 @@ def end_quiz_room(room_code):
 # ===================================================================
 
 @bp.route('/room/<room_code>/participants', methods=['GET', 'OPTIONS'])
+@quiz_host_required
 def get_room_participants(room_code):
     """Get all participants in a quiz room (for host)"""
     if request.method == "OPTIONS":
@@ -1042,6 +1078,7 @@ def get_room_participants(room_code):
         return jsonify({"success": False, "error": str(e)}), 500
 
 @bp.route('/room/<room_code>/remove-participant/<username>', methods=['DELETE', 'OPTIONS'])
+@quiz_host_required
 def remove_participant(room_code, username):
     """Host removes a participant from the quiz room"""
     if request.method == "OPTIONS":
