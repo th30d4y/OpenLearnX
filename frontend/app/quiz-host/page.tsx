@@ -218,8 +218,10 @@ export default function QuizHostPanel() {
 
   useEffect(() => {
     if (currentRoom?.status === 'active') {
-      const interval = setInterval(fetchRoomData, 3000)
-      return () => clearInterval(interval)
+      const interval = setInterval(() => { if (!document.hidden) fetchRoomData() }, 3000)
+      const onVisible = () => { if (!document.hidden) fetchRoomData() }
+      document.addEventListener('visibilitychange', onVisible)
+      return () => { clearInterval(interval); document.removeEventListener('visibilitychange', onVisible) }
     }
   }, [currentRoom?.status])
 
