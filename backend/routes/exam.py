@@ -1,5 +1,6 @@
 from flask import Blueprint, request, jsonify, session, current_app
 import uuid
+import re
 import logging
 import random
 import secrets
@@ -348,6 +349,144 @@ def join_exam():
         import traceback
         traceback.print_exc()
         return jsonify({"error": f"Failed to join exam: {str(e)}"}), 500
+
+_WALLET_RE = re.compile(r"^0x[0-9a-fA-F]{40}$")
+
+
+@bp.route("/wallet-auth-message", methods=["POST", "OPTIONS"])
+def wallet_auth_message():
+    """Issue a single-use message a wallet must sign to join an exam."""
+    if request.method == "OPTIONS":
+        return jsonify({'status': 'ok'})
+    try:
+        data = request.get_json(silent=True) or {}
+        wallet = str(data.get('wallet_address') or '').strip()
+        exam_code = str(data.get('exam_code') or '').upper().strip()
+        if not _WALLET_RE.match(wallet) or not exam_code:
+            return jsonify({"success": False, "error": "Valid wallet_address and exam_code are required"}), 400
+        exam = db.exams.find_one({"exam_code": exam_code})
+        if not exam:
+            return jsonify({"success": False, "error": "Invalid exam code"}), 404
+        if exam.get('status') == 'completed':
+            return jsonify({"success": False, "error": "This exam has already ended"}), 400
+
+        nonce = str(uuid.uuid4())
+        try:
+            db.auth_nonces.create_index("created_at", expireAfterSeconds=300)
+        except Exception:
+            pass
+        db.auth_nonces.insert_one({
+            "nonce": nonce,
+            "wallet_address": wallet.lower(),
+            "exam_code": exam_code,
+            "created_at": datetime.utcnow(),
+        })
+        message = (
+            "OpenLearnX exam join\n"
+            f"Exam: {exam_code}\n"
+            f"Address: {wallet}\n"
+            f"Nonce: {nonce}"
+        )
+        return jsonify({"success": True, "message": message})
+    except Exception:
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
+
+
+@bp.route("/join-exam-wallet", methods=["POST", "OPTIONS"])
+def join_exam_wallet():
+    """Join an exam after proving wallet ownership with a signed single-use message."""
+    if request.method == "OPTIONS":
+        return jsonify({'status': 'ok'})
+    try:
+        data = request.get_json(silent=True) or {}
+        wallet = str(data.get('wallet_address') or '').strip()
+        exam_code = str(data.get('exam_code') or '').upper().strip()
+        signature = str(data.get('signature') or '').strip()
+        student_name = str(data.get('student_name') or '').strip()
+        if not _WALLET_RE.match(wallet) or not exam_code or not signature or not student_name:
+            return jsonify({"success": False, "error": "wallet_address, exam_code, signature and student_name are required"}), 400
+        if len(student_name) > 80:
+            return jsonify({"success": False, "error": "Student name is too long"}), 400
+
+        exam = db.exams.find_one({"exam_code": exam_code})
+        if not exam:
+            return jsonify({"success": False, "error": "Invalid exam code"}), 404
+        if exam.get('status') == 'completed':
+            return jsonify({"success": False, "error": "This exam has already ended"}), 400
+
+        # Consume the nonce first so a signature can only ever be used once. The signed
+        # message is rebuilt from the stored nonce, never taken from the client.
+        record = db.auth_nonces.find_one_and_delete({
+            "wallet_address": wallet.lower(),
+            "exam_code": exam_code,
+        })
+        if not record:
+            return jsonify({"success": False, "error": "Invalid or expired authentication message"}), 401
+        message = (
+            "OpenLearnX exam join\n"
+            f"Exam: {exam_code}\n"
+            f"Address: {wallet}\n"
+            f"Nonce: {record['nonce']}"
+        )
+        try:
+            from eth_account.messages import encode_defunct
+            from web3 import Web3
+            recovered = Web3().eth.account.recover_message(encode_defunct(text=message), signature=signature)
+        except Exception:
+            return jsonify({"success": False, "error": "Invalid signature"}), 401
+        if recovered.lower() != wallet.lower():
+            return jsonify({"success": False, "error": "Signature verification failed"}), 401
+
+        max_participants = exam.get('max_participants', 50)
+        participants = exam.get('participants', [])
+        if any(p.get('wallet_address', '').lower() == wallet.lower() for p in participants):
+            return jsonify({"success": False, "error": "This wallet has already joined the exam"}), 400
+
+        participant = {
+            "name": student_name,
+            "wallet_address": wallet.lower(),
+            "blockchain_verified": True,
+            "joined_at": datetime.now(),
+            "session_id": str(uuid.uuid4()),
+            "score": 0,
+            "submission": None,
+            "language": None,
+            "submission_time": None,
+            "completed": False,
+            "rank": 0,
+            "test_results": [],
+        }
+        result = db.exams.update_one(
+            {
+                "exam_code": exam_code,
+                f"participants.{max(int(max_participants), 1) - 1}": {"$exists": False},
+                "participants.name": {"$not": re.compile(f"^{re.escape(student_name)}$", re.IGNORECASE)},
+                "participants.wallet_address": {"$ne": wallet.lower()},
+            },
+            {"$push": {"participants": participant}},
+        )
+        if result.modified_count == 0:
+            return jsonify({"success": False, "error": "Exam is full or the name/wallet is already taken"}), 400
+
+        return jsonify({
+            "success": True,
+            "message": f"Successfully joined exam: {exam['title']}",
+            "session_id": participant['session_id'],
+            "exam_info": {
+                "title": exam['title'],
+                "duration_minutes": exam['duration_minutes'],
+                "status": exam['status'],
+                "participants_count": len(participants) + 1,
+                "max_participants": max_participants,
+                "languages": exam.get('problem', {}).get('languages', ['python']),
+                "problem_title": exam.get('problem', {}).get('title', ''),
+            },
+        })
+    except Exception:
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
+
 
 @bp.route("/start-exam", methods=["POST", "OPTIONS"])
 @host_required

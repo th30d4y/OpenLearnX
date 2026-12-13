@@ -67,7 +67,7 @@ export default function JoinExamWallet() {
       if (data.success) {
         localStorage.setItem('exam_session', JSON.stringify({
           exam_code: examCode.toUpperCase(), student_name: studentName,
-          wallet_address: walletAddress, blockchain_verified: true, exam_info: data.exam_info,
+          wallet_address: walletAddress, blockchain_verified: true, session_id: data.session_id, exam_info: data.exam_info,
         }))
         router.push(`/coding/exam/${encodeURIComponent(examCode.trim().toUpperCase())}`)
       } else {
