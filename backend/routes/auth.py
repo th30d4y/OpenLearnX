@@ -5,7 +5,6 @@ from utils.database import get_database
 import os
 import uuid
 import jwt
-import secrets
 import logging
 from eth_account.messages import encode_defunct
 from web3 import Web3
@@ -34,6 +33,11 @@ def get_jwt_secret():
     """Use the same signing key as the rest of the Flask application."""
     return current_app.config["JWT_SECRET_KEY"]
 
+# routes/auth.py intentionally has no secret-file handling of its own:
+# get_jwt_secret() above reads JWT_SECRET_KEY from the Flask app config,
+# which main.py establishes once via utils.dev_secrets (see
+# get_dev_fallback_secret there), so signing and verification always use
+# the same shared key.
 
 @bp.route('/nonce', methods=['POST', 'OPTIONS'])
 @rate_limit(20, 60, 'auth-nonce')

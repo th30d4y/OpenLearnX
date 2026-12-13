@@ -8,7 +8,10 @@
 FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS frontend-builder
 
 WORKDIR /app/frontend
-COPY frontend/package.json frontend/pnpm-lock.yaml ./
+# .npmrc (node-linker=hoisted) is required before install: with pnpm's default
+# isolated linker, Next.js standalone tracing misses next's own deps
+# (e.g. @swc/helpers) and `node server.js` crashes at startup (nginx 502).
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/.npmrc ./
 
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     npm install --global pnpm@9 && pnpm install --frozen-lockfile --ignore-scripts
@@ -68,9 +71,10 @@ COPY --from=frontend-builder /usr/local/bin/node /usr/local/bin/node
 
 # Python virtualenv without build-essential or runtime pip
 COPY --from=backend-builder /opt/venv /opt/venv
-RUN rm -rf /opt/venv/lib/python3.12/site-packages/pip* \
-           /usr/local/lib/python3.12/site-packages/pip* \
-           /usr/local/lib/python3.12/ensurepip
+RUN rm -rf /opt/venv/lib/python3.*/site-packages/pip* \
+           /opt/venv/lib/python3.*/ensurepip \
+           /usr/local/lib/python3.*/site-packages/pip* \
+           /usr/local/lib/python3.*/ensurepip
 
 WORKDIR /app
 
