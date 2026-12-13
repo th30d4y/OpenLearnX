@@ -427,7 +427,7 @@ export function DashboardStatsOverview() {
               {stats.coding_problems_solved}
             </div>
             <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
-              {stats.learning_analytics.completion_rate.toFixed(1)}% success rate
+              {(Number.isFinite(stats.learning_analytics?.completion_rate) ? stats.learning_analytics.completion_rate : 0).toFixed(1)}% success rate
             </p>
             <Badge variant="outline" className="text-xs mt-1">
               <Shield className="w-3 h-3 mr-1" />
@@ -444,7 +444,7 @@ export function DashboardStatsOverview() {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-green-600 dark:text-green-400">
-              {stats.quiz_accuracy.toFixed(1)}%
+              {(Number.isFinite(stats.quiz_accuracy) ? stats.quiz_accuracy : 0).toFixed(1)}%
             </div>
             <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
               {stats.total_quizzes} real quizzes completed
@@ -477,14 +477,14 @@ export function DashboardStatsOverview() {
             <div className="text-center p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
               <Target className="w-8 h-8 text-green-600 mx-auto mb-2" />
               <div className="text-2xl font-bold text-green-600">
-                {stats.learning_analytics.average_session_minutes}m
+                {Number.isFinite(stats.learning_analytics?.average_session_minutes) ? stats.learning_analytics.average_session_minutes : 0}m
               </div>
               <p className="text-sm text-gray-600 dark:text-gray-400">Avg Session</p>
             </div>
             <div className="text-center p-4 bg-purple-50 dark:bg-purple-900/20 rounded-lg">
               <CheckCircle2 className="w-8 h-8 text-purple-600 mx-auto mb-2" />
               <div className="text-2xl font-bold text-purple-600">
-                {stats.learning_analytics.completion_rate.toFixed(1)}%
+                {(Number.isFinite(stats.learning_analytics?.completion_rate) ? stats.learning_analytics.completion_rate : 0).toFixed(1)}%
               </div>
               <p className="text-sm text-gray-600 dark:text-gray-400">Real Completion Rate</p>
             </div>
