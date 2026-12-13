@@ -70,10 +70,8 @@ export default function CertificatePage() {
         
         if (response.ok) {
           const data = await response.json()
-          console.log('🔍 Verify endpoint response:', data)
           
           if (data.success && data.verified) {
-            console.log('✅ Found certificate by verify endpoint')
             console.log('🎓 Student name fields:', {
               student_name: data.certificate?.student_name,
               user_name: data.certificate?.user_name,
@@ -93,7 +91,6 @@ export default function CertificatePage() {
           }
         }
       } catch (error) {
-        console.log('Verify endpoint failed, trying next...')
       }
       
       // Try direct ID endpoint
@@ -103,10 +100,8 @@ export default function CertificatePage() {
         
         if (response.ok) {
           const data = await response.json()
-          console.log('🔍 Direct endpoint response:', data)
           
           if (data.success) {
-            console.log('✅ Found certificate by direct endpoint')
             console.log('🎓 Student name fields:', {
               student_name: data.certificate?.student_name,
               user_name: data.certificate?.user_name,
@@ -126,7 +121,6 @@ export default function CertificatePage() {
           }
         }
       } catch (error) {
-        console.log('Direct endpoint failed')
       }
       
       console.error('❌ Certificate not found in any endpoint')
@@ -150,7 +144,6 @@ export default function CertificatePage() {
                  certificate.userName || 
                  'Student Name Missing'
     
-    console.log('🎓 Final student name:', name)
     return name
   }
 
@@ -163,7 +156,6 @@ export default function CertificatePage() {
                  certificate.mentorName || 
                  'OpenLearnX Instructor'
     
-    console.log('👨‍🏫 Final instructor name:', name)
     return name
   }
 
@@ -359,10 +351,8 @@ export default function CertificatePage() {
             method: 'POST'
           })
         } catch (e) {
-          console.log('Share tracking failed:', e)
         }
       } catch (error) {
-        console.log('Share cancelled')
       }
     } else {
       try {
@@ -375,7 +365,6 @@ export default function CertificatePage() {
             method: 'POST'
           })
         } catch (e) {
-          console.log('Share tracking failed:', e)
         }
       } catch (error) {
         toast.error("Failed to copy link")

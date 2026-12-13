@@ -22,7 +22,6 @@ export default function JoinTestPage() {
         student_name: studentName.trim() // CORRECT field name
       }
       
-      console.log('🚀 Sending:', payload)
 
       const response = await fetch(`${API_BASE}/api/exam/join-exam`, {
         method: 'POST',
@@ -31,7 +30,6 @@ export default function JoinTestPage() {
       })
 
       const data = await response.json()
-      console.log('📦 Response:', data)
 
       if (data.success) {
         alert('✅ SUCCESS: ' + data.exam_info.title)

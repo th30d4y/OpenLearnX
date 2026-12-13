@@ -257,7 +257,6 @@ export default function DashboardPage() {
         setIsEditingProfile(false)
         toast.success("Profile updated successfully")
         // Update local user context if available
-        console.log("Profile updated:", response.data.user)
       } else {
         toast.error(response.data.error || "Failed to update profile")
       }
@@ -327,7 +326,6 @@ export default function DashboardPage() {
     try {
       // Here you would call your API to update social links
       // await updateSocialLinks(socialData)
-      console.log("Social links updated:", socialData)
       toast.success("Social links updated successfully")
     } catch (error) {
       console.error("Failed to update social links:", error)

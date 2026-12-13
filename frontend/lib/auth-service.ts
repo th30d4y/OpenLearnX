@@ -33,13 +33,11 @@ class AuthService {
    */
   async signup(email: string, password: string, username?: string): Promise<AuthResponse> {
     try {
-      console.log("🔐 Signup request to:", api.defaults.baseURL + "/api/auth/register")
       const response = await api.post("/api/auth/register", {
         email,
         password,
         username: username || email.split("@")[0],
       })
-      console.log("✅ Signup successful:", response.data)
       return response.data
     } catch (error: any) {
       console.error("❌ Signup error details:", {
@@ -63,12 +61,10 @@ class AuthService {
    */
   async login(email: string, password: string): Promise<AuthResponse> {
     try {
-      console.log("🔐 Login request to:", api.defaults.baseURL + "/api/auth/login")
       const response = await api.post("/api/auth/login", {
         email,
         password,
       })
-      console.log("✅ Login successful:", response.data)
       return response.data
     } catch (error: any) {
       console.error("❌ Login error details:", {

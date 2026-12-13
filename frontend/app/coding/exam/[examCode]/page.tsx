@@ -92,7 +92,6 @@ export default function EnhancedExamInterface() {
 
   const fetchLeaderboard = useCallback(async (examCode: string) => {
     try {
-      console.log('🏆 Fetching leaderboard for:', examCode)
       
       const response = await fetch(`${API_BASE}/api/exam/leaderboard/${examCode}?t=${Date.now()}`)
       const data = await response.json()
@@ -120,7 +119,6 @@ export default function EnhancedExamInterface() {
         if (!hasSubmitted && examSession?.student_name) {
           const userInCompleted = data.leaderboard.find((p: Participant) => p.name === examSession.student_name)
           if (userInCompleted) {
-            console.log('✅ User found in completed leaderboard')
             setHasSubmitted(true)
           }
         }
@@ -134,7 +132,6 @@ export default function EnhancedExamInterface() {
   useEffect(() => {
     if (!examCode || isInitializedRef.current) return
 
-    console.log('🚀 Initializing exam interface...')
     isInitializedRef.current = true
 
     // Initialize session
@@ -159,7 +156,6 @@ export default function EnhancedExamInterface() {
     fetchLeaderboard(examCode)
 
     return () => {
-      console.log('🛑 Cleaning up initialization effect')
     }
   }, [examCode, fetchProblem, fetchLeaderboard])
 
@@ -167,7 +163,6 @@ export default function EnhancedExamInterface() {
   useEffect(() => {
     if (!examCode || !examSession) return
 
-    console.log('📡 Starting leaderboard polling...')
     
     // Clear any existing interval
     if (intervalRef.current) {
@@ -180,7 +175,6 @@ export default function EnhancedExamInterface() {
     }, 5000) // ✅ REDUCED: Changed from 2000ms to 5000ms
 
     return () => {
-      console.log('🛑 Cleaning up polling interval')
       if (intervalRef.current) {
         clearInterval(intervalRef.current)
         intervalRef.current = null
@@ -192,7 +186,6 @@ export default function EnhancedExamInterface() {
   useEffect(() => {
     if (!timerInitialized || timeRemaining <= 0) return
 
-    console.log('⏱️ Starting timer...')
     
     // Clear any existing timer
     if (timerRef.current) {
@@ -210,7 +203,6 @@ export default function EnhancedExamInterface() {
     }, 1000)
 
     return () => {
-      console.log('🛑 Cleaning up timer')
       if (timerRef.current) {
         clearInterval(timerRef.current)
         timerRef.current = null
@@ -221,7 +213,6 @@ export default function EnhancedExamInterface() {
   // ✅ FIXED: Cleanup all timeouts on unmount
   useEffect(() => {
     return () => {
-      console.log('🛑 Component unmounting - cleaning up all timeouts')
       refreshTimeoutRefs.current.forEach(timeout => clearTimeout(timeout))
       refreshTimeoutRefs.current = []
     }
@@ -290,7 +281,6 @@ export default function EnhancedExamInterface() {
     setIsSubmitting(true)
 
     try {
-      console.log('📤 Submitting solution...')
       
       const submissionData = {
         exam_code: examCode,
@@ -300,7 +290,6 @@ export default function EnhancedExamInterface() {
         problem_id: "problem_1"
       }
 
-      console.log('🔍 Submitting data:', submissionData)
       
       const response = await fetch(`${API_BASE}/api/exam/submit-solution`, {
         method: 'POST',
@@ -311,7 +300,6 @@ export default function EnhancedExamInterface() {
       })
 
       const data = await response.json()
-      console.log('📦 Submit result:', data)
       
       if (data.success) {
         setHasSubmitted(true)
@@ -329,7 +317,6 @@ export default function EnhancedExamInterface() {
         alert(alertMessage)
         
         // ✅ FIXED: Controlled refresh sequence - clear previous timeouts
-        console.log('🔄 Starting controlled leaderboard refresh...')
         
         // Clear any existing refresh timeouts
         refreshTimeoutRefs.current.forEach(timeout => clearTimeout(timeout))
@@ -359,7 +346,6 @@ export default function EnhancedExamInterface() {
 
   // ✅ Manual refresh function
   const manualRefresh = useCallback(() => {
-    console.log('🔄 Manual refresh triggered')
     fetchLeaderboard(examCode)
   }, [examCode, fetchLeaderboard])
 
