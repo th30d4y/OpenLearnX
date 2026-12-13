@@ -3,7 +3,11 @@
  * Replaces Firebase with backend API calls to MongoDB
  */
 
-import api from "./api"
+import api, {
+  getToken as getStoredToken,
+  setToken as setStoredToken,
+  clearSession,
+} from "./api"
 
 export interface User {
   id: string
@@ -196,7 +200,7 @@ class AuthService {
    * Store token in localStorage
    */
   setToken(token: string): void {
-    localStorage.setItem("openlearnx_jwt_token", token)
+    setStoredToken(token)
     api.defaults.headers.common["Authorization"] = `Bearer ${token}`
   }
 
@@ -204,16 +208,14 @@ class AuthService {
    * Get stored token
    */
   getToken(): string | null {
-    return localStorage.getItem("openlearnx_jwt_token")
+    return getStoredToken()
   }
 
   /**
    * Clear stored token
    */
   clearToken(): void {
-    localStorage.removeItem("openlearnx_jwt_token")
-    localStorage.removeItem("openlearnx_user")
-    localStorage.removeItem("openlearnx_wallet")
+    clearSession()
     delete api.defaults.headers.common["Authorization"]
   }
 }

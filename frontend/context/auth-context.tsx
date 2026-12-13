@@ -5,6 +5,7 @@ import detectEthereumProvider from "@metamask/detect-provider"
 import { ethers } from "ethers"
 import { toast } from "react-hot-toast"
 import authService, { type User } from "@/lib/auth-service"
+import { getToken } from "@/lib/api"
 
 interface AuthContextType {
   user: User | null
@@ -40,11 +41,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const initializeAuth = async () => {
       let retryScheduled = false
       try {
-        const storedToken = localStorage.getItem("openlearnx_jwt_token")
+        const storedToken = getToken()
         if (!storedToken) return
-        const storedMethod = localStorage.getItem("openlearnx_auth_method")
+        const storedMethod = localStorage.getItem("openlearnx_auth_method") as "metamask" | "email" | null
         const verification = await authService.verifyToken(storedToken)
-        if (!current || localStorage.getItem("openlearnx_jwt_token") !== storedToken) return
+        if (!current || getToken() !== storedToken) return
 
         if (verification.unavailable) {
           retry = window.setTimeout(() => { void initializeAuth() }, delay)
