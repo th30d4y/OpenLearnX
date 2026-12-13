@@ -52,7 +52,7 @@ export function LessonViewer({ courseId, lessonId }: LessonViewerProps) {
       try {
         console.log(`Fetching lesson: ${courseId}/${lessonId}`) // Debug log
         
-        const response = await fetch(`${API_BASE}/api/courses/${courseId}/lessons/${lessonId}`, {
+        const response = await fetch(`${API_BASE}/api/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(lessonId)}`, {
           method: 'GET',
           headers: {
             'Content-Type': 'application/json',
@@ -90,7 +90,7 @@ export function LessonViewer({ courseId, lessonId }: LessonViewerProps) {
     }
     setIsMarkingCompleted(true)
     try {
-      const response = await fetch(`${API_BASE}/api/courses/${courseId}/lessons/${lessonId}/complete`, {
+      const response = await fetch(`${API_BASE}/api/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(lessonId)}/complete`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

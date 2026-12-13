@@ -77,7 +77,7 @@ export default function CoursePage() {
     try {
       const token = localStorage.getItem("openlearnx_jwt_token") || localStorage.getItem("openlearnx_token")
       const targetCourseId = overrideCourseId || courseId
-      await fetch(`${API_BASE}/api/courses/${targetCourseId}/activity`, {
+      await fetch(`${API_BASE}/api/courses/${encodeURIComponent(targetCourseId)}/activity`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -104,7 +104,7 @@ export default function CoursePage() {
   const fetchRegistrationStatus = async (targetId: string) => {
     try {
       const token = localStorage.getItem("openlearnx_jwt_token") || localStorage.getItem("openlearnx_token")
-      const resp = await fetch(`${API_BASE}/api/courses/${targetId}/registration`, {
+      const resp = await fetch(`${API_BASE}/api/courses/${encodeURIComponent(targetId)}/registration`, {
         headers: {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -122,7 +122,7 @@ export default function CoursePage() {
     setLoading(true)
     setError(null)
     try {
-      const courseResponse = await api.get<Course>(`/api/courses/${courseId}?t=${Date.now()}`)
+      const courseResponse = await api.get<Course>(`/api/courses/${encodeURIComponent(courseId)}?t=${Date.now()}`)
       const courseData = courseResponse.data
       const targetId = courseData.id || courseId
       setCourse(courseData)
@@ -170,7 +170,7 @@ export default function CoursePage() {
 
     for (const module of modulesList) {
       try {
-        const lessonsResponse = await fetch(`${API_BASE}/api/modules/${module.id}/lessons`, {
+        const lessonsResponse = await fetch(`${API_BASE}/api/modules/${encodeURIComponent(module.id)}/lessons`, {
           headers: { "Content-Type": "application/json" },
         })
         if (!lessonsResponse.ok) { lessonsData[module.id] = []; continue }
@@ -280,7 +280,7 @@ export default function CoursePage() {
     try {
       const token = localStorage.getItem("openlearnx_jwt_token") || localStorage.getItem("openlearnx_token")
       if (selectedLessonId) {
-        await fetch(`${API_BASE}/api/courses/${courseId}/lessons/${selectedLessonId}/complete`, {
+        await fetch(`${API_BASE}/api/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(selectedLessonId)}/complete`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
