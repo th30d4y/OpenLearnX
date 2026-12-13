@@ -689,6 +689,48 @@ def set_username():
             "error": str(e)
         }), 500
 
+@bp.route("/social-links", methods=["GET", "PUT"])
+def social_links():
+    from urllib.parse import urlsplit
+
+    user_id, _ = verify_wallet_authentication()
+    if not user_id:
+        return jsonify({"error": "Authentication required"}), 401
+
+    hosts = {
+        "github": ("github.com",),
+        "linkedin": ("linkedin.com",),
+        "twitter": ("twitter.com", "x.com"),
+    }
+    if request.method == "GET":
+        profile = db.user_profiles.find_one({"user_id": user_id}, {"social_links": 1}) or {}
+        return jsonify({"social_links": profile.get("social_links", {})})
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Expected a social links object"}), 400
+    links = {}
+    for site, allowed in hosts.items():
+        value = data.get(site, "")
+        if not isinstance(value, str) or len(value) > 256:
+            return jsonify({"error": f"Invalid {site} profile link"}), 400
+        value = value.strip()
+        if value and "://" in value:
+            try:
+                url = urlsplit(value)
+                if (url.scheme != "https" or url.username or url.password or not url.hostname
+                        or url.hostname.removeprefix("www.") not in allowed):
+                    raise ValueError("Invalid social profile URL")
+            except ValueError:
+                return jsonify({"error": f"Enter a valid HTTPS {site} profile link"}), 400
+        elif value and not all(char.isascii() and (char.isalnum() or char in "_.-") for char in value):
+            return jsonify({"error": f"Enter a valid {site} username"}), 400
+        links[site] = value
+
+    db.user_profiles.update_one({"user_id": user_id}, {"$set": {"social_links": links}}, upsert=True)
+    return jsonify({"social_links": links})
+
+
 @bp.route('/update-profile', methods=['POST', 'OPTIONS'])
 def update_profile():
     """Update user profile (fallback for username setup)"""
