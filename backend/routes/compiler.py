@@ -205,6 +205,18 @@ def compiler_test():
         "cpp": "#include <iostream>\nint main(){ std::cout << \"ok\\n\"; return 0; }",
         "go": "package main\nimport \"fmt\"\nfunc main(){ fmt.Println(\"ok\") }",
         "rust": "fn main(){ println!(\"ok\"); }",
+
+        "bash": 'printf "%s\n" ok',
+        "ruby": 'puts "ok"',
+        "php": '<?php echo "ok";',
+        "r": 'print("ok")',
+        "julia": 'println("ok")',
+        "perl": 'print "ok";',
+        "lua": 'print("ok")',
+        "swift": 'print("ok")',
+        "typescript": 'const output: string = "ok"; console.log(output);',
+        "csharp": 'using System; class Program { static void Main() { Console.WriteLine("ok"); } }',
+        "groovy": 'println "ok"',
     }
 
     if language not in smoke_code:
