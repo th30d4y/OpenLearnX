@@ -86,9 +86,9 @@ class Web3Service:
             ).build_transaction({
                 'from': account.address,
                 'nonce': self.w3.eth.get_transaction_count(account.address),
-                'gas': 500000,  # Increased gas limit
-                'gasPrice': self.w3.to_wei('20', 'gwei')
             })
+            # web3 estimates gas and sets EIP-1559 fees from the node; add 20% headroom
+            transaction['gas'] = int(transaction['gas'] * 1.2)
             
             # Sign and send transaction
             signed_txn = self.w3.eth.account.sign_transaction(transaction, private_key)
@@ -129,9 +129,9 @@ class Web3Service:
             ).build_transaction({
                 'from': account.address,
                 'nonce': self.w3.eth.get_transaction_count(account.address),
-                'gas': 600000,  # Higher gas for detailed function
-                'gasPrice': self.w3.to_wei('20', 'gwei')
             })
+            # web3 estimates gas and sets EIP-1559 fees from the node; add 20% headroom
+            transaction['gas'] = int(transaction['gas'] * 1.2)
             
             # Sign and send transaction
             signed_txn = self.w3.eth.account.sign_transaction(transaction, private_key)
