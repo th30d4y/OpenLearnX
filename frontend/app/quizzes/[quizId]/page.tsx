@@ -1,10 +1,12 @@
 'use client'
+import { backendBaseUrl } from '@/lib/backend-url'
 import React, { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { Brain, CheckCircle, XCircle, Sparkles, AlertCircle, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { getToken } from '@/lib/api'
 
-const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
+const API_BASE = backendBaseUrl
 
 interface Question {
   id: string
@@ -59,13 +61,21 @@ export default function QuizTaking() {
     if (!quiz || !quiz.questions[currentQuestion]) return
     try {
       setShowAIHint(true)
-      const response = await fetch(`${API_BASE}/api/quizzes/ai-predict`, {
+      const current = quiz.questions[currentQuestion]
+      const choices = Object.fromEntries(current.options.map((option, index) => [String.fromCharCode(65 + index), option]))
+      const response = await fetch(`${API_BASE}/api/adaptive-quiz/predict`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question_text: quiz.questions[currentQuestion].question_text }),
+        body: JSON.stringify({ question_text: current.question_text, choices }),
       })
       const data = await response.json()
-      if (data.success) setAIPrediction(data.prediction)
+      if (data.success) {
+        const predicted = String(data.prediction?.llm_prediction ?? '')
+        setAIPrediction({
+          ...data.prediction,
+          predicted_answer: choices[predicted.trim().toUpperCase()] ?? predicted,
+        })
+      }
     } catch (err) {
       console.error('Failed to get AI hint:', err)
     }
@@ -81,7 +91,7 @@ export default function QuizTaking() {
     if (unanswered.length > 0 && !confirm(`You have ${unanswered.length} unanswered questions. Submit anyway?`)) return
     setSubmitting(true)
     try {
-      const token = localStorage.getItem('openlearnx_jwt_token') || localStorage.getItem('openlearnx_token')
+      const token = getToken()
       const storedUser = JSON.parse(localStorage.getItem('openlearnx_user') || 'null')
       const response = await fetch(`${API_BASE}/api/quizzes/${quizId}/submit`, {
         method: 'POST',

@@ -1,7 +1,7 @@
 import re
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, current_app
 from datetime import datetime, timedelta
-from pymongo import MongoClient
+from utils.database import get_database
 import os
 import uuid
 import jwt
@@ -15,40 +15,25 @@ _log = logging.getLogger(__name__)
 
 from utils.rate_limit import rate_limit
 
+def _jwt_lifetime():
+    """Token lifetime from JWT_EXPIRATION_HOURS (default 168h = 7 days)."""
+    try:
+        hours = int(os.getenv('JWT_EXPIRATION_HOURS', 168))
+    except ValueError:
+        hours = 168
+    return timedelta(hours=hours if hours > 0 else 168)
+
+
 bp = Blueprint('auth', __name__)
 logger = logging.getLogger(__name__)
 
 # MongoDB connection
-mongo_uri = os.getenv('MONGODB_URI', 'mongodb://localhost:27017/')
-client = MongoClient(mongo_uri)
-db = client.openlearnx
+db = get_database()
 
-# JWT secret - must be set via environment variable
-JWT_SECRET = os.getenv('JWT_SECRET_KEY') or os.getenv('JWT_SECRET')
-if not JWT_SECRET:
-    import warnings
-    import tempfile
-    import stat
-    import secrets as secrets_module
-    warnings.warn("JWT_SECRET environment variable not set. Using persistent dev secret.", UserWarning)
-    
-    def _generate_and_store_secret():
-        """Generate a random secret and store it with restrictive permissions."""
-        return secrets_module.token_hex(32)
-    
-    # Use persistent file-based secret for development to avoid invalidating tokens on restart
-    _secret_file = os.path.join(tempfile.gettempdir(), '.openlearnx_dev_jwt_secret_key')  # keep in sync with main.get_dev_fallback_secret
-    try:
-        if os.path.exists(_secret_file):
-            with open(_secret_file, 'r') as f:
-                JWT_SECRET = f.read().strip()
-        if not JWT_SECRET:
-            JWT_SECRET = _generate_and_store_secret()
-            fd = os.open(_secret_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, stat.S_IRUSR | stat.S_IWUSR)
-            with os.fdopen(fd, 'w') as f:
-                f.write(JWT_SECRET)
-    except Exception:
-        JWT_SECRET = _generate_and_store_secret()
+def get_jwt_secret():
+    """Use the same signing key as the rest of the Flask application."""
+    return current_app.config["JWT_SECRET_KEY"]
+
 
 @bp.route('/nonce', methods=['POST', 'OPTIONS'])
 @rate_limit(20, 60, 'auth-nonce')
@@ -108,7 +93,7 @@ def verify_signature():
     
     try:
         data = request.get_json(silent=True) or {}
-        wallet_address = data.get('wallet_address')
+        wallet_address = data.get('wallet_address') or data.get('address')
         signature = data.get('signature')
         message = data.get('message')
         
@@ -222,10 +207,10 @@ def verify_signature():
             "user_id": user["wallet_address"],
             "wallet_address": user["wallet_address"],
             "iat": datetime.utcnow(),
-            "exp": datetime.utcnow() + timedelta(days=7)
+            "exp": datetime.utcnow() + _jwt_lifetime()
         }
         
-        token = jwt.encode(token_payload, JWT_SECRET, algorithm="HS256")
+        token = jwt.encode(token_payload, get_jwt_secret(), algorithm="HS256")
         
         # Prepare user data for response
         user_response = {
@@ -329,10 +314,10 @@ def register():
             "user_id": str(result.inserted_id),
             "email": email,
             "iat": datetime.utcnow(),
-            "exp": datetime.utcnow() + timedelta(days=7)
+            "exp": datetime.utcnow() + _jwt_lifetime()
         }
         
-        token = jwt.encode(token_payload, JWT_SECRET, algorithm="HS256")
+        token = jwt.encode(token_payload, get_jwt_secret(), algorithm="HS256")
         
         user_response = {
             "id": str(result.inserted_id),
@@ -449,10 +434,10 @@ def login():
             "user_id": str(user["_id"]),
             "email": email,
             "iat": datetime.utcnow(),
-            "exp": datetime.utcnow() + timedelta(days=7)
+            "exp": datetime.utcnow() + _jwt_lifetime()
         }
         
-        token = jwt.encode(token_payload, JWT_SECRET, algorithm="HS256")
+        token = jwt.encode(token_payload, get_jwt_secret(), algorithm="HS256")
         
         user_response = {
             "id": str(user["_id"]),
@@ -511,7 +496,7 @@ def update_profile():
         
         # Verify and decode token
         try:
-            payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
+            payload = jwt.decode(token, get_jwt_secret(), algorithms=["HS256"])
             user_id = payload.get('user_id')
         except jwt.InvalidTokenError:
             return jsonify({
@@ -599,7 +584,7 @@ def add_metamask_email():
         
         # Verify and decode token
         try:
-            payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
+            payload = jwt.decode(token, get_jwt_secret(), algorithms=["HS256"])
             wallet_address = payload.get('wallet_address')
             if not wallet_address:
                 wallet_address = payload.get('user_id')
@@ -701,7 +686,7 @@ def verify_token():
 
         token = auth_header.split('Bearer ')[1]
         try:
-            payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
+            payload = jwt.decode(token, get_jwt_secret(), algorithms=["HS256"])
         except jwt.InvalidTokenError:
             return jsonify({"valid": False, "error": "Invalid token"}), 401
 
@@ -784,7 +769,7 @@ def upload_image():
         
         # Verify and decode token
         try:
-            payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
+            payload = jwt.decode(token, get_jwt_secret(), algorithms=["HS256"])
             user_id = payload.get('user_id')
         except jwt.InvalidTokenError:
             return jsonify({

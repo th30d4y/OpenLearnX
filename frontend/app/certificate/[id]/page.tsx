@@ -1,11 +1,13 @@
 "use client"
 
+import { backendBaseUrl } from '@/lib/backend-url'
 import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Calendar, User, BookOpen, Wallet, Award, Share2, Download, CheckCircle, AlertCircle } from "lucide-react"
 import { toast } from "react-hot-toast"
+import { escapeHtml } from "@/lib/escape-html"
 
-const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
+const API_BASE = backendBaseUrl
 
 interface Certificate {
   certificate_id: string
@@ -49,90 +51,42 @@ export default function CertificatePage() {
   const certificateId = params?.id as string
 
   useEffect(() => {
-    if (certificateId) {
-      fetchCertificate(certificateId)
-    }
-  }, [certificateId])
+    if (!certificateId) return
+    const controller = new AbortController()
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)])
 
-  const fetchCertificate = async (id: string) => {
-    try {
+    const fetchCertificate = async () => {
       setLoading(true)
       setError(null)
-      
-      console.log(`🔍 Fetching certificate with ID: ${id}`)
-      
-      let response = null
-      
-      // Try verify endpoint first
+      setCertificate(null)
       try {
-        console.log(`🔍 Trying verify endpoint: /api/certificate/verify/${id}`)
-        response = await fetch(`${API_BASE}/api/certificate/verify/${id}`)
-        
-        if (response.ok) {
-          const data = await response.json()
-          
-          if (data.success && data.verified) {
-            console.log('🎓 Student name fields:', {
-              student_name: data.certificate?.student_name,
-              user_name: data.certificate?.user_name,
-              studentName: data.certificate?.studentName,
-              userName: data.certificate?.userName
-            })
-            console.log('👨‍🏫 Instructor name fields:', {
-              instructor_name: data.certificate?.instructor_name,
-              mentor_name: data.certificate?.mentor_name,
-              instructorName: data.certificate?.instructorName,
-              mentorName: data.certificate?.mentorName
-            })
-            
-            setCertificate(data.certificate)
-            setLoading(false)
-            return
-          }
+        const id = encodeURIComponent(certificateId)
+        let response = await fetch(`${API_BASE}/api/certificate/verify/${id}`, { signal })
+        if (response.status === 404) {
+          response = await fetch(`${API_BASE}/api/certificate/${id}`, { signal })
         }
-      } catch (error) {
-      }
-      
-      // Try direct ID endpoint
-      try {
-        console.log(`🔍 Trying direct endpoint: /api/certificate/${id}`)
-        response = await fetch(`${API_BASE}/api/certificate/${id}`)
-        
-        if (response.ok) {
-          const data = await response.json()
-          
-          if (data.success) {
-            console.log('🎓 Student name fields:', {
-              student_name: data.certificate?.student_name,
-              user_name: data.certificate?.user_name,
-              studentName: data.certificate?.studentName,
-              userName: data.certificate?.userName
-            })
-            console.log('👨‍🏫 Instructor name fields:', {
-              instructor_name: data.certificate?.instructor_name,
-              mentor_name: data.certificate?.mentor_name,
-              instructorName: data.certificate?.instructorName,
-              mentorName: data.certificate?.mentorName
-            })
-            
-            setCertificate(data.certificate)
-            setLoading(false)
-            return
-          }
+        const data = await response.json()
+        if (controller.signal.aborted) return
+        if (response.ok && data.success && data.certificate) {
+          setCertificate(data.certificate)
+        } else if (response.status === 404) {
+          setError("Certificate not found")
+        } else if (response.status === 410) {
+          setError("This certificate has been revoked")
+        } else {
+          setError("Certificate verification is temporarily unavailable. Please try again.")
         }
-      } catch (error) {
+      } catch {
+        if (!controller.signal.aborted) {
+          setError("Certificate verification is temporarily unavailable. Please try again.")
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
       }
-      
-      console.error('❌ Certificate not found in any endpoint')
-      setError("Certificate not found")
-      setLoading(false)
-      
-    } catch (error) {
-      console.error('❌ Error fetching certificate:', error)
-      setError("Failed to load certificate")
-      setLoading(false)
     }
-  }
+    void fetchCertificate()
+    return () => controller.abort()
+  }, [certificateId])
 
   // ✅ FIXED: Helper functions to get names with multiple fallbacks
   const getStudentName = () => {
@@ -187,7 +141,7 @@ export default function CertificatePage() {
         <!DOCTYPE html>
         <html>
         <head>
-          <title>Certificate - ${studentName}</title>
+          <title>Certificate - ${escapeHtml(studentName)}</title>
           <meta charset="UTF-8">
           <style>
             @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter:wght@400;500;600&display=swap');
@@ -276,10 +230,10 @@ export default function CertificatePage() {
             
             <div style="font-size: 18px; color: #6b7280; margin-bottom: 30px;">This is to certify that</div>
             
-            <div class="student-name">${studentName}</div>
+            <div class="student-name">${escapeHtml(studentName)}</div>
             
             <div style="font-size: 18px; color: #6b7280; margin-bottom: 20px;">has successfully completed the course</div>
-            <div class="course-title">"${courseTitle}"</div>
+            <div class="course-title">"${escapeHtml(courseTitle)}"</div>
             
             <div style="font-size: 16px; color: #374151; margin: 20px 0;">
               ✅ Completed on: ${completionDate.toLocaleDateString('en-US', { 
@@ -291,12 +245,12 @@ export default function CertificatePage() {
             
             <div class="mentor-section">
               <div style="width: 200px; height: 2px; background: #6b7280; margin: 0 auto 10px auto;"></div>
-              <div class="mentor-name">${instructorName}</div>
+              <div class="mentor-name">${escapeHtml(instructorName)}</div>
               <div style="font-size: 14px; color: #6b7280; margin-top: 5px;">Course Instructor</div>
             </div>
             
             <div class="cert-id">
-              <strong>Certificate ID: ${certificate.certificate_id}</strong><br>
+              <strong>Certificate ID: ${escapeHtml(certificate.certificate_id)}</strong><br>
               OpenLearnX Learning Platform<br>
               <span style="color: #7c3aed;">🔒 Blockchain Verified Completion</span>
             </div>
@@ -428,7 +382,7 @@ export default function CertificatePage() {
             <CheckCircle className="w-8 h-8 text-green-500" />
             <h1 className="text-3xl font-bold text-gray-900">Verified Certificate</h1>
           </div>
-          <p className="text-gray-600">This certificate has been verified on the blockchain</p>
+          <p className="text-gray-600">The OpenLearnX certificate registry confirms this certificate is valid.</p>
         </div>
 
         <div className="bg-white rounded-2xl shadow-2xl p-12 border-8 border-indigo-200 relative overflow-hidden">

@@ -18,6 +18,7 @@ export function CodingProblemList() {
   const [problems, setProblems] = useState<CodingProblem[]>([])
   const [isLoadingProblems, setIsLoadingProblems] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [difficultyFilter, setDifficultyFilter] = useState<string>("All")
 
   useEffect(() => {
     if (!isLoadingAuth && !user) {
@@ -89,11 +90,34 @@ export function CodingProblemList() {
     )
   }
 
+  const difficulties = ["All", "Easy", "Medium", "Hard"]
+  const visibleProblems =
+    difficultyFilter === "All"
+      ? problems
+      : problems.filter((problem) => String(problem.difficulty).toLowerCase() === difficultyFilter.toLowerCase())
+
   return (
     <div className="container mx-auto py-8 px-4">
       <h1 className="text-3xl font-bold text-primary-purple mb-8 text-center">Coding Practice</h1>
+      <div className="flex justify-center gap-2 mb-6" role="group" aria-label="Filter by difficulty">
+        {difficulties.map((level) => (
+          <Button
+            key={level}
+            type="button"
+            size="sm"
+            variant={difficultyFilter === level ? "default" : "outline"}
+            aria-pressed={difficultyFilter === level}
+            onClick={() => setDifficultyFilter(level)}
+          >
+            {level}
+          </Button>
+        ))}
+      </div>
+      {visibleProblems.length === 0 && (
+        <p className="text-center text-gray-600 dark:text-gray-300 mb-6">No {difficultyFilter.toLowerCase()} problems yet.</p>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {problems.map((problem) => (
+        {visibleProblems.map((problem) => (
           <Card
             key={problem.id}
             className="bg-white shadow-md rounded-lg overflow-hidden dark:bg-gray-800 dark:text-gray-100"

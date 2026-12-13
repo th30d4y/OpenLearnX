@@ -5,11 +5,14 @@ import uuid
 import random
 import string
 from datetime import datetime, timedelta
+from app_version import __version__ as APP_VERSION
+from utils.audit_queue import enqueue_audit
+from werkzeug.exceptions import BadRequest
 from flask import Flask, jsonify, request, make_response, g
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager, jwt_required, get_jwt_identity, create_access_token
 from dotenv import load_dotenv
-from pymongo import MongoClient
+from utils.database import get_database
 from bson import ObjectId
 import hashlib
 import time
@@ -156,34 +159,49 @@ def get_required_secret(env_var: str, description: str) -> str:
 def get_dev_fallback_secret(name: str) -> str:
     """
     Generate a persistent random secret for development use only.
-    
-    Stores the secret in a file in the system temp directory to persist across restarts.
-    Files are created with restrictive permissions (0600) to limit access.
-    
+
+    The secret is kept in a per-user directory (~/.openlearnx, mode 0700) instead of a
+    predictable path in the shared temp directory. On POSIX systems an existing file is
+    only trusted if it is a regular file owned by the current user that is not accessible
+    by group/others; otherwise a fresh in-memory secret is used for this run.
+
     Args:
         name: Unique identifier for this secret (used in filename)
-        
+
     Returns:
         A 64-character hex string (32 bytes of randomness)
-        
+
     Security Note:
-        These secrets are stored in temp files and should only be used for development.
-        In production, always set proper secrets via environment variables.
+        These secrets are for development only. In production, always set proper
+        secrets via environment variables.
     """
-    import tempfile
     import stat
-    secret_file = os.path.join(tempfile.gettempdir(), f'.openlearnx_dev_{name}')
+    secret_dir = os.path.join(os.path.expanduser('~'), '.openlearnx')
+    secret_file = os.path.join(secret_dir, f'dev_{name}')
+    has_posix_owner = hasattr(os, 'getuid')
     try:
-        if os.path.exists(secret_file):
+        os.makedirs(secret_dir, mode=0o700, exist_ok=True)
+        if has_posix_owner:
+            dir_stat = os.lstat(secret_dir)
+            if (not stat.S_ISDIR(dir_stat.st_mode) or dir_stat.st_uid != os.getuid()
+                    or dir_stat.st_mode & 0o077):
+                raise PermissionError("unsafe secret directory")
+        if os.path.lexists(secret_file):
+            file_stat = os.lstat(secret_file)
+            if not stat.S_ISREG(file_stat.st_mode):
+                raise PermissionError("secret path is not a regular file")
+            if has_posix_owner and (file_stat.st_uid != os.getuid() or file_stat.st_mode & 0o077):
+                raise PermissionError("secret file has unsafe owner or permissions")
             with open(secret_file, 'r') as f:
-                return f.read().strip()
+                existing = f.read().strip()
+            if len(existing) >= 32:
+                return existing
     except Exception:
-        pass
-    # Generate new secret and persist it
+        # Unsafe or unreadable location: do not reuse or overwrite anything there.
+        return os.urandom(32).hex()
+    # Generate new secret and persist it (0600 from the start, never follow an existing file)
     new_secret = os.urandom(32).hex()
     try:
-        # Create with 0600 from the start (no window with the default umask) and
-        # O_EXCL so an existing file or symlink at this predictable path is never reused.
         fd = os.open(secret_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, stat.S_IRUSR | stat.S_IWUSR)
         with os.fdopen(fd, 'w') as f:
             f.write(new_secret)
@@ -210,7 +228,7 @@ app.config.update(
     SECRET_KEY=_secret_key,
     MONGODB_URI=os.getenv('MONGODB_URI', 'mongodb://localhost:27017/'),
     WEB3_PROVIDER_URL=os.getenv('WEB3_PROVIDER_URL', 'http://127.0.0.1:8545'),
-    CONTRACT_ADDRESS=os.getenv('CONTRACT_ADDRESS', '0x739f0aCef964f87Bc7974D972a811f8417d74B4C'),
+    CONTRACT_ADDRESS=os.getenv('CONTRACT_ADDRESS', ''),
     DEPLOYER_PRIVATE_KEY=os.getenv('DEPLOYER_PRIVATE_KEY'),
     MINTER_PRIVATE_KEY=os.getenv('MINTER_PRIVATE_KEY'),
     ADMIN_TOKEN=_admin_token,
@@ -263,9 +281,10 @@ CORS(app, resources={r"/api/*": {
         "X-Requested-With",
         "X-User-ID",
         "X-Session-Token",
+        "X-Host-Token",
         "X-Firebase-Token"
     ],
-    "expose_headers": ["Authorization", "X-Total-Count", "X-Rate-Limit", "Content-Type"],
+    "expose_headers": ["Authorization", "X-Total-Count", "X-Rate-Limit", "Content-Type", "Server-Timing"],
     "supports_credentials": True,
     "max_age": 3600
 }})
@@ -445,8 +464,18 @@ def _redact_text(text):
 
 
 @app.before_request
+def reject_malformed_json():
+    if request.path.startswith("/api/") and request.method in ("POST", "PUT", "PATCH", "DELETE") and request.is_json:
+        try:
+            request.get_json()
+        except BadRequest:
+            return jsonify({"error": "Malformed JSON request body"}), 400
+
+
+@app.before_request
 def capture_request_start_and_payload():
     g.request_start_time = time.time()
+    g.request_monotonic_start = time.perf_counter()
     g.suspicious_matches = []
     if request.method == "OPTIONS":
         return None
@@ -488,13 +517,29 @@ def capture_request_start_and_payload():
         g.suspicious_matches = _detect_suspicious_payload(raw_payload)
 
 
+def _persist_request_audit(document):
+    try:
+        database = get_db()
+        if database is not None:
+            database.security_logs.insert_one(document)
+    except Exception:
+        logger.exception("Could not persist request audit record")
+
+
+@app.after_request
+def add_server_timing(response):
+    start = getattr(g, "request_monotonic_start", None)
+    if start is not None and request.path.startswith("/api/"):
+        elapsed_ms = (time.perf_counter() - start) * 1000
+        response.headers.add("Server-Timing", f"app;dur={elapsed_ms:.2f}")
+    return response
+
+
 @app.after_request
 def write_request_audit_log(response):
+    if request.method == "OPTIONS":
+        return response
     try:
-        db = get_db()
-        if db is None:
-            return response
-
         start = getattr(g, "request_start_time", None)
         duration_ms = int((time.time() - start) * 1000) if start else 0
 
@@ -528,33 +573,6 @@ def write_request_audit_log(response):
         except Exception:
             auth_user_id = None
 
-        response_body_preview = ""
-        try:
-            response_body_preview = response.get_data(as_text=True)[:4000]
-        except Exception:
-            response_body_preview = ""
-
-        response_content_type = response.headers.get("Content-Type", "")
-        parsed_response_json = None
-        if response_body_preview and "json" in response_content_type.lower():
-            try:
-                parsed_response_json = json.loads(response_body_preview)
-            except Exception:
-                parsed_response_json = None
-
-        system_usage = {}
-        if psutil is not None:
-            try:
-                vm = psutil.virtual_memory()
-                system_usage = {
-                    "cpu_percent": psutil.cpu_percent(interval=None),
-                    "memory_percent": vm.percent,
-                    "memory_used_mb": round(vm.used / (1024 * 1024), 2),
-                    "memory_available_mb": round(vm.available / (1024 * 1024), 2),
-                }
-            except Exception:
-                system_usage = {}
-
         event_type = _infer_event_type(request.path, request.method, response.status_code, suspicious=suspicious)
         action = f"{request.method} {request.path}"
 
@@ -566,7 +584,7 @@ def write_request_audit_log(response):
             "severity": "warning" if suspicious or response.status_code >= 400 else "info",
             "path": request.path,
             "method": request.method,
-            "query": dict(request.args),
+            "query": _redact_value(dict(request.args)),
             "ip": ip,
             "user_agent": request.headers.get("User-Agent", ""),
             "origin": request.headers.get("Origin", ""),
@@ -575,7 +593,6 @@ def write_request_audit_log(response):
                 "suspicious_matches": suspicious_matches,
                 "content_type": request.headers.get("Content-Type", ""),
                 "request_body": _redact_text(request_payload_preview),
-                "response_body": _redact_text(response_body_preview),
                 "request_details": {
                     "query": _redact_value(dict(request.args)),
                     "json": _redact_value(request_json_payload),
@@ -584,11 +601,9 @@ def write_request_audit_log(response):
                     "content_length": request.content_length,
                 },
                 "response_details": {
-                    "content_type": response_content_type,
-                    "content_length": response.calculate_content_length(),
-                    "json": _redact_value(parsed_response_json),
+                    "content_type": response.headers.get("Content-Type", ""),
+                    "content_length": response.content_length,
                 },
-                "usage": system_usage,
                 "duration_ms": duration_ms,
                 "auth_user_id": auth_user_id,
                 "auth_wallet_address": auth_wallet_address,
@@ -596,7 +611,8 @@ def write_request_audit_log(response):
             }
         }
 
-        db.security_logs.insert_one(log_doc)
+        if not enqueue_audit(_persist_request_audit, log_doc):
+            logger.warning("Request audit queue unavailable or full")
     except Exception as e:
         logger.debug(f"Audit log write skipped: {e}")
 
@@ -623,12 +639,13 @@ def initialize_services():
         mongo_service = MongoService(app.config['MONGODB_URI'])
         app.config['MONGO_SERVICE'] = mongo_service
         services_initialized['mongodb'] = True
-        logger.info(f"✅ MongoService initialized with URI: {app.config['MONGODB_URI']}")
     except Exception as e:
         services_initialized['mongodb'] = False
         logger.error(f"❌ Failed MongoService init: {e}")
 
     # Web3 Service with your Anvil configuration
+    if not app.config['CONTRACT_ADDRESS']:
+        logger.warning("CONTRACT_ADDRESS is not set; certificate minting is disabled")
     try:
         web3_service = Web3Service(app.config['WEB3_PROVIDER_URL'], app.config['CONTRACT_ADDRESS'])
         app.config['WEB3_SERVICE'] = web3_service
@@ -702,20 +719,10 @@ def register_blueprints():
 blueprints_registered, blueprints_failed = register_blueprints()
 
 # ✅ FIXED: Database connection with proper None handling
-_mongo_client = None
-
-
 def get_db():
-    """Get MongoDB database connection"""
-    global _mongo_client
+    """Get the shared MongoDB database."""
     try:
-        # MongoClient is thread-safe and pools connections; create it once.
-        if _mongo_client is None:
-            _mongo_client = MongoClient(app.config['MONGODB_URI'])
-        db = _mongo_client.openlearnx
-        # Test the connection
-        db.command('ismaster')
-        return db
+        return get_database(app.config["MONGODB_URI"])
     except Exception as e:
         logger.error(f"Database connection failed: {e}")
         return None
@@ -776,83 +783,18 @@ except Exception as e:
 # This eliminates conflicts and async event loop issues
 # ===================================================================
 
-# ✅ ADD WALLET AUTHENTICATION ENDPOINT (Keep this in main app)
+# Legacy alias kept for older clients. It used to run its own signature check without a
+# server-issued nonce (replayable), skip account-status checks and mint a different token
+# shape. It now delegates to the single hardened implementation behind POST /api/auth/verify.
 @app.route('/api/auth/wallet-login', methods=['POST', 'OPTIONS'])
 def wallet_login():
-    """Authenticate user with wallet signature.
+    """Deprecated alias for POST /api/auth/verify.
 
-    GHSA-6jh7-q9mf-9p28: the previous implementation called a stub that
-    returned True unconditionally. This endpoint now performs real
-    ecrecover-based signature verification using the same approach as
-    POST /api/auth/verify (routes/auth.py).
-
-    Expected request body:
-        address   — the wallet address claiming ownership
-        signature — the hex signature produced by MetaMask personal_sign
-        message   — the original plaintext that was signed
+    Accepts the legacy `address` field as well as `wallet_address`; the signed message must
+    carry a nonce issued by GET /api/auth/nonce, which is consumed on use.
     """
-    if request.method == "OPTIONS":
-        return jsonify({'status': 'ok'})
-
-    try:
-        data = request.get_json(silent=True) or {}
-        address = (data.get('address') or '').strip()
-        signature = (data.get('signature') or '').strip()
-        message = (data.get('message') or '').strip()
-
-        if not address or not signature or not message:
-            return jsonify({"error": "address, signature, and message are required"}), 400
-
-        # Cryptographic signature verification — recover the signer address
-        # from the EIP-191 personal_sign hash and compare to the claimed address.
-        try:
-            from eth_account.messages import encode_defunct
-            from web3 import Web3 as _Web3
-            msg_hash = encode_defunct(text=message)
-            recovered = _Web3().eth.account.recover_message(msg_hash, signature=signature)
-            if recovered.lower() != address.lower():
-                logger.warning(f"Wallet login: signature mismatch — claimed {address}, recovered {recovered}")
-                return jsonify({"error": "Invalid signature"}), 401
-        except Exception as e:
-            logger.error(f"Wallet login: signature verification error: {e}")
-            return jsonify({"error": "Invalid signature"}), 401
-
-        db = get_db()
-        if db is None:
-            return jsonify({"error": "Database connection failed"}), 500
-
-        user = db.users.find_one({"wallet_address": address})
-        if user is None:
-            user_id = str(uuid.uuid4())
-            db.users.insert_one({
-                "user_id": user_id,
-                "wallet_address": address,
-                "login_method": "wallet",
-                "created_at": datetime.now().isoformat(),
-                "last_login": datetime.now().isoformat(),
-            })
-        else:
-            user_id = user['user_id']
-            db.users.update_one(
-                {"wallet_address": address},
-                {"$set": {"last_login": datetime.now().isoformat()}}
-            )
-
-        token = create_access_token(identity=user_id)
-        return jsonify({
-            "success": True,
-            "message": "Wallet authentication successful",
-            "token": token,
-            "user": {
-                "user_id": user_id,
-                "wallet_address": address,
-                "login_method": "wallet",
-            },
-        })
-
-    except Exception as e:
-        logger.error(f"Wallet login error: {e}")
-        return jsonify({"error": "Authentication failed"}), 500
+    from routes.auth import verify_signature
+    return verify_signature()
 
 # ===================================================================
 # ✅ HEALTH ENDPOINTS
@@ -862,7 +804,7 @@ def wallet_login():
 def health_root():
     return jsonify({
         "status": "OpenLearnX Professional Dashboard API",
-        "version": "5.0.0 - BLUEPRINT-BASED CERTIFICATE SYSTEM",
+        "version": APP_VERSION,
         "timestamp": datetime.now().isoformat(),
         "features": {
             "mongodb": service_status.get('mongodb', False),
@@ -926,7 +868,6 @@ def api_health():
         "collections": collections_count,
         "blueprints_registered": blueprints_registered,
         "blueprints_failed": blueprints_failed,
-        "version": "5.0.0-blueprint-based-certificates"
     }), 200 if status == "healthy" else 503
 
 # ===================================================================
@@ -967,9 +908,8 @@ def internal_error(e):
 # ===================================================================
 
 if __name__ == "__main__":
-    print("🚀 Starting OpenLearnX Professional Dashboard Backend v5.0.0")
+    print(f"🚀 Starting OpenLearnX Professional Dashboard Backend v{APP_VERSION}")
     print("📊 Features: Comprehensive Analytics, Real-time Data, Blueprint-based Certificate System")
-    print(f"🔗 MongoDB URI: {app.config['MONGODB_URI']}")
     print(f"🌐 Web3 Provider: {app.config['WEB3_PROVIDER_URL']}")
     print(f"📄 Contract Address: {app.config['CONTRACT_ADDRESS']}")
     print(f"🔐 JWT Expiration: {os.getenv('JWT_EXPIRATION_HOURS', 168)} hours")

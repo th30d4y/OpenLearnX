@@ -1,9 +1,10 @@
 'use client'
+import { backendBaseUrl } from '@/lib/backend-url'
 import React, { useState } from 'react'
 import { Brain, Target, TrendingUp, ChevronRight, CheckCircle, XCircle, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
-const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
+const API_BASE = backendBaseUrl
 
 interface Question {
   question_id: string
@@ -263,14 +264,14 @@ export default function AdaptiveQuizPage() {
                 <p className="text-xs text-muted-foreground">Accuracy</p>
               </div>
               <div>
-                <p className={`text-lg font-bold capitalize ${difficultyBadge(sessionStats.current_difficulty).split(' ')[0]}`}>
-                  {sessionStats.current_difficulty}
+                <p className={`text-lg font-bold capitalize ${difficultyBadge(currentQuestion?.difficulty ?? sessionStats.current_difficulty).split(' ')[0]}`}>
+                  {currentQuestion?.difficulty ?? sessionStats.current_difficulty}
                 </p>
                 <p className="text-xs text-muted-foreground">Level</p>
               </div>
               <div>
                 <p className="text-lg font-bold text-foreground">
-                  {sessionStats.consecutive_correct[sessionStats.current_difficulty as keyof typeof sessionStats.consecutive_correct] || 0}
+                  {sessionStats.consecutive_correct[(currentQuestion?.difficulty ?? sessionStats.current_difficulty) as keyof typeof sessionStats.consecutive_correct] || 0}
                 </p>
                 <p className="text-xs text-muted-foreground">Streak</p>
               </div>

@@ -1,15 +1,17 @@
 # syntax=docker/dockerfile:1.7
 
 # ---------------------------------------------------------------------------
-# Stage 1: frontend-builder — Next.js standalone production build (Node 24)
+# Stage 1: frontend-builder — Next.js standalone production build (Node 26)
+# Node 25+ no longer ships corepack, so pnpm is installed with npm (v9 matches
+# the lockfile and the CI workflows).
 # ---------------------------------------------------------------------------
-FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS frontend-builder
+FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS frontend-builder
 
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
 
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
-    corepack enable pnpm && pnpm install --frozen-lockfile --ignore-scripts
+    npm install --global pnpm@9 && pnpm install --frozen-lockfile --ignore-scripts
 
 COPY frontend/ ./
 ENV NEXT_TELEMETRY_DISABLED=1

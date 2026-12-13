@@ -1,5 +1,6 @@
 "use client"
 
+import { backendBaseUrl } from '@/lib/backend-url'
 import Link from "next/link"
 import { useState, useEffect } from "react"
 import { useAuth } from "@/context/auth-context"
@@ -11,7 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Loader2, Play, BookOpen, Clock } from "lucide-react"
 import ReactMarkdown from "react-markdown"
 
-const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
+const API_BASE = backendBaseUrl
 
 interface LessonViewerProps {
   courseId: string
@@ -52,7 +53,7 @@ export function LessonViewer({ courseId, lessonId }: LessonViewerProps) {
       try {
         console.log(`Fetching lesson: ${courseId}/${lessonId}`) // Debug log
         
-        const response = await fetch(`${API_BASE}/api/courses/${courseId}/lessons/${lessonId}`, {
+        const response = await fetch(`${API_BASE}/api/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(lessonId)}`, {
           method: 'GET',
           headers: {
             'Content-Type': 'application/json',
@@ -90,7 +91,7 @@ export function LessonViewer({ courseId, lessonId }: LessonViewerProps) {
     }
     setIsMarkingCompleted(true)
     try {
-      const response = await fetch(`${API_BASE}/api/courses/${courseId}/lessons/${lessonId}/complete`, {
+      const response = await fetch(`${API_BASE}/api/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(lessonId)}/complete`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -110,79 +111,6 @@ export function LessonViewer({ courseId, lessonId }: LessonViewerProps) {
     } finally {
       setIsMarkingCompleted(false)
     }
-  }
-
-  // Fixed: Function to render markdown-like content with proper string handling
-  const renderContent = (content: string) => {
-    const lines = content.split('\n')
-    const result = []
-    let inCodeBlock = false
-    let codeBlockContent: string[] = []
-    
-    for (let index = 0; index < lines.length; index++) {
-      const line = lines[index]
-      
-      // Handle code blocks properly
-      if (line.startsWith('```')) {
-        if (!inCodeBlock) {
-          // Opening code block
-          inCodeBlock = true
-          codeBlockContent = []
-        } else {
-          // Closing code block - render accumulated content
-          inCodeBlock = false
-          result.push(
-            <div key={`code-${index}`} className="bg-gray-900 text-green-400 p-4 rounded-lg font-mono text-sm mt-4 mb-4 overflow-x-auto">
-              <div className="flex items-center mb-3">
-                <span className="text-white font-semibold">💻 Code Example:</span>
-              </div>
-              <pre className="text-sm">
-                <code>{codeBlockContent.join('\n')}</code>
-              </pre>
-            </div>
-          )
-          codeBlockContent = []
-        }
-        continue
-      }
-      
-      // If we're inside a code block, accumulate content
-      if (inCodeBlock) {
-        codeBlockContent.push(line)
-        continue
-      }
-      
-      // Handle other markdown elements
-      if (line.startsWith('# ')) {
-        result.push(
-          <h1 key={index} className="text-2xl font-bold mb-4 text-gray-900 dark:text-white">
-            {line.substring(2)}
-          </h1>
-        )
-      } else if (line.startsWith('## ')) {
-        result.push(
-          <h2 key={index} className="text-xl font-semibold mb-3 text-gray-800 dark:text-gray-200 mt-6">
-            {line.substring(3)}
-          </h2>
-        )
-      } else if (line.startsWith('- ')) {
-        result.push(
-          <li key={index} className="ml-4 text-gray-700 dark:text-gray-300 list-disc">
-            {line.substring(2)}
-          </li>
-        )
-      } else if (line.trim() === '') {
-        result.push(<br key={index} />)
-      } else if (line.trim() !== '') {
-        result.push(
-          <p key={index} className="text-gray-700 dark:text-gray-300 mb-2">
-            {line}
-          </p>
-        )
-      }
-    }
-    
-    return result
   }
 
   if (isLoadingAuth || isLoadingLesson) {
@@ -279,20 +207,12 @@ export function LessonViewer({ courseId, lessonId }: LessonViewerProps) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
-          {lesson.type === "text" && (
+          {(lesson.type === "text" || lesson.type === "video") && lesson.content && (
             <div className="prose dark:prose-invert max-w-none">
               <ReactMarkdown>{lesson.content}</ReactMarkdown>
             </div>
           )}
-          
-          {lesson.type === "video" && lesson.content && (
-            <div className="prose dark:prose-invert max-w-none">
-              <div className="space-y-2">
-                {renderContent(lesson.content)}
-              </div>
-            </div>
-          )}
-          
+
           {lesson.type === "code" && (
             <div className="bg-gray-900 text-white p-4 rounded-md font-mono text-sm overflow-x-auto">
               <pre>

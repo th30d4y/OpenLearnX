@@ -5,7 +5,7 @@ OpenLearnX is an AI-powered learning platform with adaptive quizzes, coding prac
 ## Install
 
 ```bash
-npm i @th30d4y/openlearnx@2.0.4
+npm i @th30d4y/openlearnx@3.0.2
 ```
 
 > Official package name: `@th30d4y/openlearnx` (scoped).  

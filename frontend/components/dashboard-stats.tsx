@@ -76,13 +76,12 @@ interface ActivityData {
 
 interface LeaderboardEntry {
   rank: number
-  user_id: string
+  public_id: string
   username: string
   display_name?: string
   total_xp: number
   streak: number
   avatar?: string
-  wallet_address?: string
 }
 
 export function DashboardStatsOverview() {
@@ -427,7 +426,7 @@ export function DashboardStatsOverview() {
               {stats.coding_problems_solved}
             </div>
             <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
-              {stats.learning_analytics.completion_rate.toFixed(1)}% success rate
+              {(Number.isFinite(stats.learning_analytics?.completion_rate) ? stats.learning_analytics.completion_rate : 0).toFixed(1)}% success rate
             </p>
             <Badge variant="outline" className="text-xs mt-1">
               <Shield className="w-3 h-3 mr-1" />
@@ -444,7 +443,7 @@ export function DashboardStatsOverview() {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-green-600 dark:text-green-400">
-              {stats.quiz_accuracy.toFixed(1)}%
+              {(Number.isFinite(stats.quiz_accuracy) ? stats.quiz_accuracy : 0).toFixed(1)}%
             </div>
             <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
               {stats.total_quizzes} real quizzes completed
@@ -477,14 +476,14 @@ export function DashboardStatsOverview() {
             <div className="text-center p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
               <Target className="w-8 h-8 text-green-600 mx-auto mb-2" />
               <div className="text-2xl font-bold text-green-600">
-                {stats.learning_analytics.average_session_minutes}m
+                {Number.isFinite(stats.learning_analytics?.average_session_minutes) ? stats.learning_analytics.average_session_minutes : 0}m
               </div>
               <p className="text-sm text-gray-600 dark:text-gray-400">Avg Session</p>
             </div>
             <div className="text-center p-4 bg-purple-50 dark:bg-purple-900/20 rounded-lg">
               <CheckCircle2 className="w-8 h-8 text-purple-600 mx-auto mb-2" />
               <div className="text-2xl font-bold text-purple-600">
-                {stats.learning_analytics.completion_rate.toFixed(1)}%
+                {(Number.isFinite(stats.learning_analytics?.completion_rate) ? stats.learning_analytics.completion_rate : 0).toFixed(1)}%
               </div>
               <p className="text-sm text-gray-600 dark:text-gray-400">Real Completion Rate</p>
             </div>
@@ -598,7 +597,7 @@ export function DashboardStatsOverview() {
           <CardContent>
             <div className="space-y-3">
               {leaderboard.slice(0, 10).map((entry) => (
-                <div key={entry.user_id} className="flex items-center gap-4 p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
+                <div key={entry.public_id} className="flex items-center gap-4 p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
                   <div className="flex items-center gap-3">
                     <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
                       entry.rank === 1 ? 'bg-yellow-500 text-white' :
@@ -609,7 +608,7 @@ export function DashboardStatsOverview() {
                       {entry.rank}
                     </div>
                     <img 
-                      src={entry.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${entry.user_id}`}
+                      src={entry.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${entry.public_id}`}
                       alt=""
                       className="w-8 h-8 rounded-full"
                     />
@@ -618,15 +617,7 @@ export function DashboardStatsOverview() {
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
                       <span className="font-semibold">{entry.display_name || entry.username}</span>
-                      {entry.wallet_address && (
-                        <Badge variant="outline" className="text-xs">
-                          🦊 Real User
-                        </Badge>
-                      )}
                     </div>
-                    <p className="text-xs text-gray-600 dark:text-gray-400">
-                      {entry.user_id.slice(0, 8)}...{entry.user_id.slice(-4)}
-                    </p>
                   </div>
                   
                   <div className="text-right">

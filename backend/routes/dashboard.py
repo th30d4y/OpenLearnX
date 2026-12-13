@@ -1,21 +1,23 @@
+import hashlib
+import re
+from pymongo.errors import DuplicateKeyError
 from flask import Blueprint, request, jsonify
 from datetime import datetime, timedelta, timezone
-from pymongo import MongoClient
-from pymongo.errors import DuplicateKeyError
+from app_version import __version__ as APP_VERSION
+from utils.database import get_database
 import os
-import re
 from bson import ObjectId
 import logging
 import uuid
 import jwt  # ✅ Add proper JWT import at top level
 
+USERNAME_PATTERN = re.compile(r"[A-Za-z0-9_.-]{3,30}")
+
 bp = Blueprint('dashboard', __name__)
 logger = logging.getLogger(__name__)
 
 # MongoDB connection
-mongo_uri = os.getenv('MONGODB_URI', 'mongodb://localhost:27017/')
-client = MongoClient(mongo_uri)
-db = client.openlearnx
+db = get_database()
 
 # Username rules: 3-30 chars, letters/numbers/underscores only (matches the
 # frontend UsernameSetup allow-list). Uniqueness is case-insensitive via a
@@ -75,7 +77,7 @@ def _username_taken(normalized, user_id):
     # already owns, even if they lack username_normalized (partial index
     # excludes those profiles, making concurrent claims race-unsafe).
     return db.user_profiles.find_one({
-        "display_name": normalized,
+        "display_name": {"$regex": f"^{re.escape(normalized)}$", "$options": "i"},
         "user_id": {"$ne": user_id},
     }) is not None
 
@@ -297,7 +299,7 @@ def get_comprehensive_stats():
         # Real calculations (no fake data)
         total_xp = calculate_real_total_xp(courses, quizzes, coding_submissions, achievements)
         completed_courses = len([c for c in courses if c.get('completed', False)])
-        courses_completed = len(courses) if courses else completed_courses
+        courses_completed = completed_courses
         coding_problems_solved = len(coding_submissions)
         quiz_accuracy = calculate_real_quiz_accuracy(quizzes)
         coding_streak = calculate_real_coding_streak(coding_submissions)
@@ -663,35 +665,41 @@ def get_global_leaderboard():
                 "message": "No users found. Be the first to start learning!"
             })
         
+        user_stats_list = [u for u in user_stats_list if isinstance(u.get("user_id"), str) and u["user_id"]]
+        profiles = {
+            profile["user_id"]: profile
+            for profile in db.user_profiles.find({"user_id": {"$in": [u["user_id"] for u in user_stats_list]}})
+            if "user_id" in profile
+        }
+
         leaderboard = []
         for rank, user_stat in enumerate(user_stats_list, 1):
-            # Get real user profile
-            user_profile = db.user_profiles.find_one({"user_id": user_stat["user_id"]})
-            
-            # Real user data only
+            user_profile = profiles.get(user_stat["user_id"])
+            # Opaque id: stable for React keys and avatars without exposing the real user id or wallet
+            public_id = hashlib.sha256(user_stat["user_id"].encode("utf-8")).hexdigest()[:16]
+
             username = "Anonymous User"
-            avatar = f"https://api.dicebear.com/7.x/avataaars/svg?seed={user_stat['user_id']}"
+            avatar = f"https://api.dicebear.com/7.x/avataaars/svg?seed={public_id}"
             display_name = None
             badges = []
-            
+
             if user_profile:
                 display_name = user_profile.get("display_name")
-                username = display_name or f"User_{user_stat['user_id'][-6:]}"
+                username = display_name or f"User_{public_id[:6]}"
                 avatar = user_profile.get("avatar_url", avatar)
                 badges = user_profile.get("badges", [])
-            
+
             leaderboard.append({
                 "rank": rank,
-                "user_id": user_stat["user_id"],
+                "public_id": public_id,
                 "username": username,
                 "display_name": display_name,
                 "total_xp": user_stat.get("total_xp", 0),
                 "streak": user_stat.get("current_streak", 0),
                 "avatar": avatar,
                 "badges": badges,
-                "wallet_address": user_profile.get("wallet_address") if user_profile else None
             })
-        
+
         logger.info(f"✅ REAL leaderboard generated with {len(leaderboard)} users")
         return jsonify({
             "success": True,
@@ -700,10 +708,10 @@ def get_global_leaderboard():
         })
         
     except Exception as e:
-        logger.error(f"❌ Error fetching real leaderboard: {str(e)}")
+        logger.exception("Error fetching leaderboard")
         return jsonify({
             "success": False,
-            "error": str(e)
+            "error": "Internal server error"
         }), 500
 
 # ✅ Add username setup endpoints to prevent frontend errors
@@ -766,6 +774,48 @@ def set_username():
             "success": False,
             "error": str(e)
         }), 500
+
+@bp.route("/social-links", methods=["GET", "PUT"])
+def social_links():
+    from urllib.parse import urlsplit
+
+    user_id, _ = verify_wallet_authentication()
+    if not user_id:
+        return jsonify({"error": "Authentication required"}), 401
+
+    hosts = {
+        "github": ("github.com",),
+        "linkedin": ("linkedin.com",),
+        "twitter": ("twitter.com", "x.com"),
+    }
+    if request.method == "GET":
+        profile = db.user_profiles.find_one({"user_id": user_id}, {"social_links": 1}) or {}
+        return jsonify({"social_links": profile.get("social_links", {})})
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Expected a social links object"}), 400
+    links = {}
+    for site, allowed in hosts.items():
+        value = data.get(site, "")
+        if not isinstance(value, str) or len(value) > 256:
+            return jsonify({"error": f"Invalid {site} profile link"}), 400
+        value = value.strip()
+        if value and "://" in value:
+            try:
+                url = urlsplit(value)
+                if (url.scheme != "https" or url.username or url.password or not url.hostname
+                        or url.hostname.removeprefix("www.") not in allowed):
+                    raise ValueError("Invalid social profile URL")
+            except ValueError:
+                return jsonify({"error": f"Enter a valid HTTPS {site} profile link"}), 400
+        elif value and not all(char.isascii() and (char.isalnum() or char in "_.-") for char in value):
+            return jsonify({"error": f"Enter a valid {site} username"}), 400
+        links[site] = value
+
+    db.user_profiles.update_one({"user_id": user_id}, {"$set": {"social_links": links}}, upsert=True)
+    return jsonify({"social_links": links})
+
 
 @bp.route('/update-profile', methods=['POST', 'OPTIONS'])
 def update_profile():
@@ -1082,7 +1132,7 @@ def dashboard_root():
     """MongoDB-Only Dashboard API"""
     return jsonify({
         "message": "OpenLearnX MongoDB-Only Dashboard API",
-        "version": "4.1.0-fixed-auth",
+        "version": APP_VERSION,
         "features": [
             "🎯 ONLY Real MongoDB Data",
             "❌ NO Fake/Demo/Temp Data",

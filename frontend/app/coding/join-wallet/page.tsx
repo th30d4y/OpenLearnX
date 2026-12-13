@@ -1,4 +1,5 @@
 'use client'
+import { backendBaseUrl } from '@/lib/backend-url'
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Wallet, Shield, Code, AlertCircle, CheckCircle, Loader2 } from 'lucide-react'
@@ -6,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
-const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
+const API_BASE = backendBaseUrl
 
 declare global {
   interface Window { ethereum?: any }
@@ -66,7 +67,7 @@ export default function JoinExamWallet() {
       if (data.success) {
         localStorage.setItem('exam_session', JSON.stringify({
           exam_code: examCode.toUpperCase(), student_name: studentName,
-          wallet_address: walletAddress, blockchain_verified: true, exam_info: data.exam_info,
+          wallet_address: walletAddress, blockchain_verified: true, session_id: data.session_id, exam_info: data.exam_info,
         }))
         router.push(`/coding/exam/${encodeURIComponent(examCode.trim().toUpperCase())}`)
       } else {

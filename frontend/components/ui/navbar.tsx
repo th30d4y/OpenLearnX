@@ -4,7 +4,7 @@ import Link from "next/link"
 import { AuthButtons } from "@/components/auth-buttons"
 import { useAuth } from "@/context/auth-context"
 import { Button } from "@/components/ui/button"
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
+import { Sheet, SheetClose, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import { Menu, Sun, Moon, BookOpen } from "lucide-react"
 import { useTheme } from "next-themes"
 import { useState, useEffect } from "react"
@@ -107,17 +107,18 @@ export function Navbar() {
               </div>
               <nav className="flex flex-col gap-1">
                 {NAV_LINKS.map(({ href, label }) => (
-                  <Link
-                    key={href}
-                    href={href}
-                    className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                      pathname === href
-                        ? "bg-accent text-accent-foreground"
-                        : "text-muted-foreground hover:text-foreground hover:bg-accent"
-                    }`}
-                  >
-                    {label}
-                  </Link>
+                  <SheetClose key={href} asChild>
+                    <Link
+                      href={href}
+                      className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                        pathname === href
+                          ? "bg-accent text-accent-foreground"
+                          : "text-muted-foreground hover:text-foreground hover:bg-accent"
+                      }`}
+                    >
+                      {label}
+                    </Link>
+                  </SheetClose>
                 ))}
                 <div className="mt-4 pt-4 border-t border-border">
                   <AuthButtons />

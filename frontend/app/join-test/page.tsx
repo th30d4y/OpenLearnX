@@ -1,7 +1,8 @@
 'use client'
+import { backendBaseUrl } from '@/lib/backend-url'
 import { useState } from 'react'
 
-const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
+const API_BASE = backendBaseUrl
 
 export default function JoinTestPage() {
   const [examCode, setExamCode] = useState('')

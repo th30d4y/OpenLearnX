@@ -26,7 +26,9 @@ import {
   Flame,
   Upload
 } from "lucide-react"
-import api from "@/lib/api"
+import api, { getToken } from "@/lib/api"
+import { UsernameSetup } from "@/components/UsernameSetup"
+import type { ComponentProps } from "react"
 
 type ActivityData = {
   id: string
@@ -49,7 +51,7 @@ type CertificateItem = {
 }
 
 export default function DashboardPage() {
-  const { user, walletConnected, authMethod } = useAuth()
+  const { user, walletConnected, authMethod, isLoadingAuth } = useAuth()
   const router = useRouter()
   const normalizedRole = String(user?.role || 'student').toLowerCase()
   const roleLabel = normalizedRole === 'admin' ? 'Admin' : normalizedRole === 'instructor' ? 'Instructor' : 'Student'
@@ -60,6 +62,7 @@ export default function DashboardPage() {
         ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
         : 'bg-primary/10 text-primary'
   const [isEditingProfile, setIsEditingProfile] = useState(false)
+  const [usernameProfile, setUsernameProfile] = useState<ComponentProps<typeof UsernameSetup>["userProfile"] | null>(null)
   const [isLoadingStats, setIsLoadingStats] = useState(true)
   const [isEditingSocial, setIsEditingSocial] = useState(false)
   const [isUploadingImage, setIsUploadingImage] = useState(false)
@@ -90,13 +93,21 @@ export default function DashboardPage() {
 
   // Fetch real stats from API
   useEffect(() => {
+    if (isLoadingAuth) return
     if (!user) {
       router.replace("/auth/login")
       return
     }
     
     fetchRealStats()
-  }, [user, router])
+    let current = true
+    api.get("/api/dashboard/social-links")
+      .then(({ data }) => {
+        if (current) setSocialData({ github: "", linkedin: "", twitter: "", ...data.social_links })
+      })
+      .catch(() => { if (current) toast.error("Failed to load social links") })
+    return () => { current = false }
+  }, [isLoadingAuth, user, router])
 
   const fetchRealStats = async () => {
     setIsLoadingStats(true)
@@ -106,7 +117,13 @@ export default function DashboardPage() {
         api.get("/api/dashboard/recent-activity"),
       ])
 
+      if (statsResult.status === "fulfilled" && statsResult.value.data.username_required && statsResult.value.data.user_profile) {
+        setUsernameProfile(statsResult.value.data.user_profile)
+        return
+      }
+
       if (statsResult.status === "fulfilled" && statsResult.value.data.success && statsResult.value.data.data) {
+        setUsernameProfile(null)
         const data = statsResult.value.data.data
         const streakData = data.streak_data || {}
         setStats({
@@ -233,7 +250,7 @@ export default function DashboardPage() {
 
   const handleProfileUpdate = async () => {
     try {
-      const token = localStorage.getItem("openlearnx_jwt_token") || localStorage.getItem("openlearnx_token")
+      const token = getToken()
       if (!token) {
         toast.error("Not authenticated")
         return
@@ -285,7 +302,7 @@ export default function DashboardPage() {
 
     setIsUploadingImage(true)
     try {
-      const token = localStorage.getItem("openlearnx_jwt_token") || localStorage.getItem("openlearnx_token")
+      const token = getToken()
       if (!token) {
         toast.error("Not authenticated")
         return
@@ -324,8 +341,9 @@ export default function DashboardPage() {
 
   const handleSocialUpdate = async () => {
     try {
-      // Here you would call your API to update social links
-      // await updateSocialLinks(socialData)
+      const { data } = await api.put("/api/dashboard/social-links", socialData)
+      setSocialData(data.social_links)
+      setIsEditingSocial(false)
       toast.success("Social links updated successfully")
     } catch (error) {
       console.error("Failed to update social links:", error)
@@ -333,12 +351,16 @@ export default function DashboardPage() {
     }
   }
 
-  if (!user) {
+  if (isLoadingAuth || !user) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     )
+  }
+
+  if (usernameProfile) {
+    return <UsernameSetup userProfile={usernameProfile} onUsernameSet={() => { void fetchRealStats() }} />
   }
 
   return (
