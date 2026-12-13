@@ -80,12 +80,10 @@ export default function LessonDetailPage() {
     setError(null)
     
     try {
-      console.log('🔍 Fetching course data for:', courseId)
       
       // Fetch course details
       const courseResponse = await api.get<Course>(`/api/courses/${courseId}?t=${Date.now()}`)
       const courseData = courseResponse.data
-      console.log('✅ Course data loaded:', courseData)
       setCourse(courseData)
       const targetId = courseData.id || courseId
       setResolvedCourseId(targetId)
@@ -99,7 +97,6 @@ export default function LessonDetailPage() {
       
       if (modulesResponse.ok) {
         const modulesData = await modulesResponse.json()
-        console.log('✅ Modules data loaded:', modulesData)
         
         let modulesList: Module[] = []
         if (modulesData.modules && Array.isArray(modulesData.modules)) {
@@ -145,9 +142,7 @@ export default function LessonDetailPage() {
         
         if (foundCurrentLesson) {
           setCurrentLesson(foundCurrentLesson)
-          console.log('✅ Current lesson found:', foundCurrentLesson)
         } else if (lessonId) {
-          console.log('❌ Lesson not found:', lessonId)
           toast.error("Lesson not found")
           router.replace(`/courses/${targetId}`)
         }

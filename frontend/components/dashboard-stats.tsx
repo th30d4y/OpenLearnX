@@ -114,7 +114,6 @@ export function DashboardStatsOverview() {
     setError(null)
     
     try {
-      console.log('📊 Fetching PURE MongoDB data for wallet:', walletAddress)
       
       const [statsRes, activityRes, leaderboardRes] = await Promise.all([
         api.get<{
@@ -148,18 +147,14 @@ export function DashboardStatsOverview() {
         setUserProfile(statsRes.data.user_profile)
         setUsernameRequired(false)
         
-        console.log('✅ Pure MongoDB data loaded for user:', statsRes.data.user_profile?.display_name)
-        console.log('📊 Data source verified:', statsRes.data.data_source)
       }
       
       if (activityRes.data.success && activityRes.data.data_source === "pure_mongodb_data") {
         setActivity(activityRes.data.data)
-        console.log('✅ Real activity loaded:', activityRes.data.data.length, 'items')
       }
       
       if (leaderboardRes.data.success && leaderboardRes.data.data_source === "pure_mongodb_data") {
         setLeaderboard(leaderboardRes.data.data)
-        console.log('✅ Real leaderboard loaded:', leaderboardRes.data.data.length, 'users')
       }
 
     } catch (err: any) {

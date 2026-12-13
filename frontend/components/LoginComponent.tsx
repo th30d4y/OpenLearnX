@@ -39,7 +39,6 @@ export function LoginComponent() {
   useEffect(() => {
     if (!isLoadingAuth) {
       if (user && authMethod) {
-        console.log('✅ User already authenticated:', authMethod)
         setConnectionStatus('connected')
         router.push("/dashboard")
       }
@@ -51,7 +50,6 @@ export function LoginComponent() {
     setConnectionStatus('connecting')
     
     try {
-      console.log('🦊 Starting MetaMask connection...')
       
       // Check if MetaMask is installed
       if (typeof window !== 'undefined' && !window.ethereum) {
@@ -64,7 +62,6 @@ export function LoginComponent() {
       
       if (success) {
         setConnectionStatus('connected')
-        console.log('✅ MetaMask connection successful')
         
         // Small delay to ensure state is updated
         setTimeout(() => {
@@ -95,7 +92,6 @@ export function LoginComponent() {
     }
 
     try {
-      console.log('📧 Attempting email login for:', email)
       const success = await loginWithEmail(email, password)
       if (success) {
         setTimeout(() => router.push("/dashboard"), 500)
@@ -126,7 +122,6 @@ export function LoginComponent() {
     }
 
     try {
-      console.log('📧 Attempting email signup for:', email)
       const success = await signupWithEmail(email, password, username)
       if (success) {
         setTimeout(() => router.push("/dashboard"), 500)
