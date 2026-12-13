@@ -1,5 +1,6 @@
 import tensorflow as tf
 import pickle
+from utils.safe_pickle import load_verified
 import json
 import numpy as np
 import random
@@ -15,11 +16,9 @@ class AdaptiveQuizMasterAPI:
         # Load model components
         self.model = tf.keras.models.load_model(f'{models_path}improved_cnn_model.h5')
         
-        with open(f'{models_path}tokenizer.pickle', 'rb') as f:
-            self.tokenizer = pickle.load(f)
+        self.tokenizer = load_verified(f'{models_path}tokenizer.pickle')
         
-        with open(f'{models_path}label_encoder.pickle', 'rb') as f:
-            self.label_encoder = pickle.load(f)
+        self.label_encoder = load_verified(f'{models_path}label_encoder.pickle')
         
         with open(f'{models_path}processed_commonsenseqa_data.json', 'r') as f:
             self.quiz_data = json.load(f)
