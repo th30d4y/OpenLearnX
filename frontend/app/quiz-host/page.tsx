@@ -111,6 +111,10 @@ export default function QuizHostPanel() {
       alert('Please fill all question fields')
       return
     }
+    if (!questionForm.options.some(o => o.trim().toLowerCase() === questionForm.correct_answer.trim().toLowerCase())) {
+      alert('The correct answer must match one of the options')
+      return
+    }
     try {
       const response = await fetch(`${API_BASE}/api/quizzes/room/${currentRoom.room_code}/add-question`, {
         method: 'POST',
