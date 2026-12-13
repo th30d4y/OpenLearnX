@@ -492,24 +492,9 @@ def submit_solution():
 
         print(f"✅ Found problem: {problem.get('title', 'Untitled')}")
 
-        # Use the enhanced dynamic scoring system from main.py
-        try:
-            from main import calculate_dynamic_score
-            print(f"🧮 Running dynamic scoring system...")
-            result = calculate_dynamic_score(code, language, problem)
-            print(f"🏆 Scoring result: {result['score']}% ({result['passed_tests']}/{result['total_tests']} tests)")
-        except ImportError as e:
-            print(f"⚠️ Could not import scoring system from main.py: {e}")
-            # Fallback basic scoring if main function not available
-            result = {
-                'score': 75,  # Default score
-                'passed_tests': 1,
-                'total_tests': 1,
-                'test_results': [{'passed': True, 'description': 'Basic execution test', 'points_earned': 75}],
-                'execution_time': 0.1,
-                'details': {'points_earned': 75, 'total_points': 100}
-            }
-            print(f"🔄 Using fallback scoring: {result['score']}%")
+        from services.exam_scoring import calculate_dynamic_score
+        result = calculate_dynamic_score(code, language, problem)
+        print(f"🏆 Scoring result: {result['score']}% ({result['passed_tests']}/{result['total_tests']} tests)")
 
         # Create submission record
         submission = {
