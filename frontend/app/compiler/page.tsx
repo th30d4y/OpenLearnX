@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { Play, Download, Upload, Settings, Clock, MemoryStick, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useAuth } from '@/context/auth-context'
 import { Label } from '@/components/ui/label'
 
 const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
@@ -42,6 +43,7 @@ const languageTemplates: Record<string, string> = {
 }
 
 export default function RealCompilerInterface() {
+  const { token, isLoadingAuth } = useAuth()
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [draftsLoaded, setDraftsLoaded] = useState(false)
   const outputRef = useRef<HTMLDivElement>(null)
@@ -97,6 +99,7 @@ export default function RealCompilerInterface() {
 
   const executeCode = async () => {
     if (isExecuting) return
+    if (!token) { setOutput('Sign in to run code.'); return }
     if (!code.trim()) { setOutput('Write some code before running.'); return }
     setIsExecuting(true)
     setOutput('')
@@ -104,7 +107,7 @@ export default function RealCompilerInterface() {
     try {
       const response = await fetch(`${API_BASE}/api/compiler/execute`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ code, language: selectedLanguage, input }),
       })
       const result = await response.json()
@@ -125,10 +128,11 @@ export default function RealCompilerInterface() {
   }
 
   const testCompiler = async () => {
+    if (!token) { setOutput('Sign in to test the compiler.'); return }
     try {
       const response = await fetch(`${API_BASE}/api/compiler/test`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ language: selectedLanguage }),
       })
       const result = await response.json()
@@ -176,7 +180,7 @@ export default function RealCompilerInterface() {
           </div>
           <div className="flex items-center gap-3">
             <span className="text-sm text-muted-foreground">{languages.length} languages</span>
-            <Button variant="outline" size="sm" onClick={testCompiler} className="gap-2">
+            <Button variant="outline" size="sm" onClick={testCompiler} disabled={isLoadingAuth || !token} className="gap-2">
               <Settings className="h-3.5 w-3.5" />
               Test Compiler
             </Button>
@@ -243,7 +247,8 @@ export default function RealCompilerInterface() {
                   <Button variant="outline" size="sm" onClick={() => { setCode(''); setInput(''); setOutput(''); setExecutionResult(null) }}>
                     Clear
                   </Button>
-                  <Button onClick={executeCode} disabled={isExecuting} className="gap-2">
+                  {!isLoadingAuth && !token && <span>Sign in to run code.</span>}
+                  <Button onClick={executeCode} disabled={isExecuting || isLoadingAuth || !token} className="gap-2">
                     {isExecuting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
                     {isExecuting ? 'Executing…' : 'Run Code'}
                   </Button>
