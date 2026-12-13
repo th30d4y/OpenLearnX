@@ -1,3 +1,4 @@
+import hashlib
 import re
 from pymongo.errors import DuplicateKeyError
 from flask import Blueprint, request, jsonify
@@ -576,35 +577,41 @@ def get_global_leaderboard():
                 "message": "No users found. Be the first to start learning!"
             })
         
+        user_stats_list = [u for u in user_stats_list if isinstance(u.get("user_id"), str) and u["user_id"]]
+        profiles = {
+            profile["user_id"]: profile
+            for profile in db.user_profiles.find({"user_id": {"$in": [u["user_id"] for u in user_stats_list]}})
+            if "user_id" in profile
+        }
+
         leaderboard = []
         for rank, user_stat in enumerate(user_stats_list, 1):
-            # Get real user profile
-            user_profile = db.user_profiles.find_one({"user_id": user_stat["user_id"]})
-            
-            # Real user data only
+            user_profile = profiles.get(user_stat["user_id"])
+            # Opaque id: stable for React keys and avatars without exposing the real user id or wallet
+            public_id = hashlib.sha256(user_stat["user_id"].encode("utf-8")).hexdigest()[:16]
+
             username = "Anonymous User"
-            avatar = f"https://api.dicebear.com/7.x/avataaars/svg?seed={user_stat['user_id']}"
+            avatar = f"https://api.dicebear.com/7.x/avataaars/svg?seed={public_id}"
             display_name = None
             badges = []
-            
+
             if user_profile:
                 display_name = user_profile.get("display_name")
-                username = display_name or f"User_{user_stat['user_id'][-6:]}"
+                username = display_name or f"User_{public_id[:6]}"
                 avatar = user_profile.get("avatar_url", avatar)
                 badges = user_profile.get("badges", [])
-            
+
             leaderboard.append({
                 "rank": rank,
-                "user_id": user_stat["user_id"],
+                "public_id": public_id,
                 "username": username,
                 "display_name": display_name,
                 "total_xp": user_stat.get("total_xp", 0),
                 "streak": user_stat.get("current_streak", 0),
                 "avatar": avatar,
                 "badges": badges,
-                "wallet_address": user_profile.get("wallet_address") if user_profile else None
             })
-        
+
         logger.info(f"✅ REAL leaderboard generated with {len(leaderboard)} users")
         return jsonify({
             "success": True,
@@ -613,10 +620,10 @@ def get_global_leaderboard():
         })
         
     except Exception as e:
-        logger.error(f"❌ Error fetching real leaderboard: {str(e)}")
+        logger.exception("Error fetching leaderboard")
         return jsonify({
             "success": False,
-            "error": str(e)
+            "error": "Internal server error"
         }), 500
 
 # ✅ Add username setup endpoints to prevent frontend errors
