@@ -11,6 +11,8 @@ import psutil
 from pymongo import MongoClient
 from activity_logger import log_user_activity, resolve_user_identity
 from services.real_compiler_service import real_compiler_service
+import logging
+_log = logging.getLogger(__name__)
 
 bp = Blueprint('coding', __name__)
 
@@ -69,7 +71,8 @@ def start_coding_session():
             }
         })
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/execute", methods=["POST"])
 @secure_execution_required
@@ -163,7 +166,8 @@ def execute_code():
             return jsonify({"success": True, **result})
         return jsonify({"success": False, **result}), 400
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/submit-test", methods=["POST"])
 @secure_execution_required
@@ -225,7 +229,8 @@ def submit_coding_test():
             "feedback": test_result['feedback']
         })
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 def execute_in_container(code, language, test_cases):
     """Backward-compatible wrapper around the hardened compiler service."""

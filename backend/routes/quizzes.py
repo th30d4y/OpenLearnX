@@ -6,6 +6,8 @@ import random
 import secrets
 import string
 from activity_logger import log_user_activity, resolve_user_identity
+import logging
+_log = logging.getLogger(__name__)
 
 bp = Blueprint('quizzes', __name__)
 
@@ -84,7 +86,8 @@ def get_public_rooms():
             "public_rooms": rooms
         })
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 # ===================================================================
 # ✅ ROOM CREATION WITH UNIQUE INVITATION CODES
@@ -160,7 +163,8 @@ def create_quiz_room():
         })
     except Exception as e:
         print(f"❌ Room creation error: {str(e)}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 # ===================================================================
 # ✅ JOIN ROOM BY INVITATION CODE
@@ -270,7 +274,8 @@ def join_room():
         })
     except Exception as e:
         print(f"❌ Join room error: {str(e)}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 # ===================================================================
 # ✅ SESSION-BASED QUIZ GAMEPLAY (FIXED 404 ROUTES)
@@ -358,7 +363,8 @@ def get_next_question(session_id):
         })
         
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 @bp.route('/session/<session_id>/submit-answer', methods=['POST', 'OPTIONS'])
 def submit_answer(session_id):
@@ -538,7 +544,8 @@ def submit_answer(session_id):
         return jsonify(result)
         
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 # ===================================================================
 # ✅ AI QUESTION GENERATION - IMPROVED VERSION
@@ -831,7 +838,8 @@ def add_question(room_code):
             "question": question
         })
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 @bp.route('/room/<room_code>/remove-question/<question_id>', methods=['DELETE', 'OPTIONS'])
 def remove_question(room_code, question_id):
@@ -876,7 +884,8 @@ def remove_question(room_code, question_id):
             }), 404
 
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 # ===================================================================
 # ✅ ROOM MANAGEMENT
@@ -917,7 +926,8 @@ def get_room_info(room_code):
         })
 
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 @bp.route('/room/<room_code>/start', methods=['POST', 'OPTIONS'])
 def start_quiz_room(room_code):
@@ -968,7 +978,8 @@ def start_quiz_room(room_code):
         })
 
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 @bp.route('/room/<room_code>/end', methods=['POST', 'OPTIONS'])
 def end_quiz_room(room_code):
@@ -1000,7 +1011,8 @@ def end_quiz_room(room_code):
         })
 
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 # ===================================================================
 # ✅ PARTICIPANT MANAGEMENT
@@ -1039,7 +1051,8 @@ def get_room_participants(room_code):
         })
         
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 @bp.route('/room/<room_code>/remove-participant/<username>', methods=['DELETE', 'OPTIONS'])
 def remove_participant(room_code, username):
@@ -1075,7 +1088,8 @@ def remove_participant(room_code, username):
             }), 404
         
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 # ===================================================================
 # ✅ TRADITIONAL QUIZ ROUTES (LEGACY SUPPORT)
@@ -1105,7 +1119,8 @@ def get_all_quizzes():
         })
 
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 @bp.route('/', methods=['POST', 'OPTIONS'])
 def create_quiz():
@@ -1142,7 +1157,8 @@ def create_quiz():
         })
 
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 @bp.route('/<quiz_id>', methods=['GET', 'OPTIONS'])
 def get_quiz_by_id(quiz_id):
@@ -1168,7 +1184,8 @@ def get_quiz_by_id(quiz_id):
         })
 
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 
 @bp.route('/<quiz_id>/submit', methods=['POST', 'OPTIONS'])
@@ -1267,4 +1284,5 @@ def submit_traditional_quiz(quiz_id):
             }
         })
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500

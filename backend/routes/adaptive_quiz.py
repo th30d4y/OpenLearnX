@@ -2,6 +2,8 @@ from flask import Blueprint, jsonify, request
 from datetime import datetime
 from bson import ObjectId
 import uuid
+import logging
+_log = logging.getLogger(__name__)
 
 bp = Blueprint('adaptive_quiz', __name__)
 
@@ -54,7 +56,8 @@ def start_adaptive_quiz():
         })
         
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 @bp.route('/<session_id>/answer', methods=['POST', 'OPTIONS'])
 def submit_answer(session_id):
@@ -134,7 +137,8 @@ def submit_answer(session_id):
         })
         
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 @bp.route('/<session_id>/stats', methods=['GET', 'OPTIONS'])
 def get_session_stats(session_id):
@@ -172,7 +176,8 @@ def get_session_stats(session_id):
         })
         
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 @bp.route('/predict', methods=['POST', 'OPTIONS'])
 def get_ai_prediction():
@@ -210,4 +215,5 @@ def get_ai_prediction():
         })
         
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500

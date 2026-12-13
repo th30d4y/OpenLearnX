@@ -11,6 +11,8 @@ import hashlib
 import random
 import threading
 from bson import ObjectId
+import logging
+_log = logging.getLogger(__name__)
 
 bp = Blueprint('certificate', __name__)
 
@@ -908,7 +910,8 @@ def list_all_certificates():
         })
         
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route('/test-generation', methods=['GET'])
 def test_generation():
@@ -966,7 +969,8 @@ def test_generation():
         })
         
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route('/download/<certificate_id>', methods=['GET', 'OPTIONS'])
 def download_certificate(certificate_id):
