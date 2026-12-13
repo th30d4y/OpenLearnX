@@ -1,5 +1,6 @@
 "use client"
 
+import { backendBaseUrl } from '@/lib/backend-url'
 import { CourseBreadcrumbs } from "@/components/course-breadcrumbs"
 import { useEffect, useState } from "react"
 import { useRouter, useParams } from "next/navigation"
@@ -10,7 +11,7 @@ import { CourseSidebar } from "@/components/course-sidebar"
 import { LessonViewer } from "@/components/lesson-viewer"
 import { Loader2 } from "lucide-react"
 
-const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
+const API_BASE = backendBaseUrl
 
 interface Course {
   id: string

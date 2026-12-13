@@ -1,4 +1,5 @@
 'use client'
+import { backendBaseUrl } from '@/lib/backend-url'
 import React, { useState, useEffect } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { 
@@ -161,7 +162,7 @@ export default function SecurityCheckPage() {
         // Report to the backend so violations are recorded server-side too
         try {
           const sess = JSON.parse(localStorage.getItem('exam_session') || '{}')
-          const apiBase = (process.env.NEXT_PUBLIC_BACKEND_URL || 'http://127.0.0.1:5000').replace(/\/+$/, '')
+          const apiBase = backendBaseUrl
           fetch(`${apiBase}/api/exam/report-violation`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

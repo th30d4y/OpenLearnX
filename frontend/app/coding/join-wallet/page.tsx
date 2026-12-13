@@ -1,4 +1,5 @@
 'use client'
+import { backendBaseUrl } from '@/lib/backend-url'
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Wallet, Shield, Code, AlertCircle, CheckCircle, Loader2 } from 'lucide-react'
@@ -6,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
-const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
+const API_BASE = backendBaseUrl
 
 declare global {
   interface Window { ethereum?: any }

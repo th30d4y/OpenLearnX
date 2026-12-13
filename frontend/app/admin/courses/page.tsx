@@ -1,5 +1,6 @@
 "use client"
 
+import { backendBaseUrl } from '@/lib/backend-url'
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Edit, Plus, Trash2, ListTree } from "lucide-react"
@@ -36,7 +37,7 @@ type Lesson = {
   type?: string
 }
 
-const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
+const API_BASE = backendBaseUrl
 
 export default function AdminCoursesPage() {
   const router = useRouter()

@@ -1,11 +1,12 @@
 "use client"
 
+import { backendBaseUrl } from '@/lib/backend-url'
 import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Calendar, User, BookOpen, Wallet, Award, Share2, Download, CheckCircle, AlertCircle } from "lucide-react"
 import { toast } from "react-hot-toast"
 
-const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
+const API_BASE = backendBaseUrl
 
 interface Certificate {
   certificate_id: string
