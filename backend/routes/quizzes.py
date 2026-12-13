@@ -84,7 +84,6 @@ def get_public_rooms():
     """Get all public quiz rooms"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
         return response
 
     try:
@@ -123,9 +122,6 @@ def create_quiz_room():
     """Host creates a new quiz room with unique invitation code"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     try:
@@ -204,9 +200,6 @@ def join_room():
     """User joins a quiz room using invitation code"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     try:
@@ -310,12 +303,30 @@ def join_room():
 # ✅ SESSION-BASED QUIZ GAMEPLAY (FIXED 404 ROUTES)
 # ===================================================================
 
+def _quiz_has_expired(room):
+    deadline = room.get("ends_at")
+    return isinstance(deadline, datetime) and datetime.now() >= deadline
+
+
+def _completed_quiz(participant, message):
+    return jsonify({
+        "success": True,
+        "quiz_completed": True,
+        "message": message,
+        "final_stats": {
+            "total_questions": participant.get("total_questions", 0),
+            "correct_answers": participant.get("correct_answers", 0),
+            "score": participant.get("score", 0),
+            "final_difficulty": participant.get("current_difficulty", "easy"),
+        },
+    })
+
+
 @bp.route('/session/<session_id>/next-question', methods=['GET', 'OPTIONS'])
 def get_next_question(session_id):
     """Get next question for a user session"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
         return response
     
     try:
@@ -336,6 +347,9 @@ def get_next_question(session_id):
         if not participant:
             return jsonify({"success": False, "error": "Participant not found"}), 404
         
+        if _quiz_has_expired(room) or room.get("status") == "completed":
+            return _completed_quiz(participant, "Quiz has ended")
+
         # Check if quiz is active
         if room.get('status') != 'active':
             return jsonify({
@@ -362,20 +376,9 @@ def get_next_question(session_id):
                 if q.get('question_id') not in asked_question_ids
             ]
         
-        # Check if quiz is completed
         if not available_questions:
-            return jsonify({
-                "success": True,
-                "quiz_completed": True,
-                "message": "No more questions available",
-                "final_stats": {
-                    "total_questions": participant.get('total_questions', 0),
-                    "correct_answers": participant.get('correct_answers', 0),
-                    "score": participant.get('score', 0),
-                    "final_difficulty": current_difficulty
-                }
-            })
-        
+            return _completed_quiz(participant, "No more questions available")
+
         # Select random question
         question = random.choice(available_questions)
 
@@ -386,6 +389,7 @@ def get_next_question(session_id):
         return jsonify({
             "success": True,
             "question": public_question,
+            "ends_at_ms": round(room["ends_at"].timestamp() * 1000) if isinstance(room.get("ends_at"), datetime) else None,
             "session_stats": {
                 "current_difficulty": current_difficulty,
                 "consecutive_correct": participant.get('consecutive_correct', {}),
@@ -404,9 +408,6 @@ def submit_answer(session_id):
     """Submit answer and apply difficulty progression"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
     
     try:
@@ -424,6 +425,11 @@ def submit_answer(session_id):
         if not room:
             return jsonify({"success": False, "error": "Session not found"}), 404
         
+        if _quiz_has_expired(room):
+            return jsonify({"success": False, "error": "Quiz has ended"}), 410
+        if room.get("status") != "active":
+            return jsonify({"success": False, "error": "Quiz is not active"}), 409
+
         # Get participant index for updating
         participants = room.get('participants', [])
         participant_index = -1
@@ -486,14 +492,20 @@ def submit_answer(session_id):
         participant['current_difficulty'] = new_difficulty
         participant['consecutive_correct'] = consecutive_correct
         
-        # Update participant in database
-        db.quiz_rooms.update_one(
-            {"room_code": room.get('room_code'), "participants.session_id": session_id},
+        update = db.quiz_rooms.update_one(
+            {
+                "room_code": room.get("room_code"),
+                "status": "active",
+                f"participants.{participant_index}.session_id": session_id,
+                "$or": [{"ends_at": None}, {"ends_at": {"$gt": datetime.now()}}],
+            },
             {"$set": {
                 f"participants.{participant_index}": participant,
-                "updated_at": datetime.now()
-            }}
+                "updated_at": datetime.now(),
+            }},
         )
+        if not update.matched_count:
+            return jsonify({"success": False, "error": "Quiz is no longer accepting answers"}), 410
 
         identity = resolve_user_identity(request, db)
         resolved_user_id = identity.get("user_id")
@@ -595,14 +607,26 @@ def submit_answer(session_id):
 # ✅ AI QUESTION GENERATION - IMPROVED VERSION
 # ===================================================================
 
+def _question_key(question):
+    text = question.get("question_text") or question.get("question")
+    return " ".join(text.casefold().split()) if isinstance(text, str) else ""
+
+
+def _unique_questions(questions, seen):
+    unique = []
+    for question in questions:
+        key = _question_key(question)
+        if key and key not in seen:
+            seen.add(key)
+            unique.append(question)
+    return unique
+
+
 @bp.route('/generate-ai', methods=['POST', 'OPTIONS'])
 def generate_ai_quiz():
     """Generate a traditional quiz directly using AI"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     try:
@@ -627,6 +651,9 @@ def generate_ai_quiz():
             num_questions=num_questions
         )
 
+        unique = _unique_questions(generated_data.get("questions", []), set())
+        if not unique:
+            return jsonify({"success": False, "error": "No unique questions were generated"}), 422
         # Save to database
         db = get_db()
         quiz_result = db.quizzes.insert_one({
@@ -634,9 +661,9 @@ def generate_ai_quiz():
             "title": generated_data.get('title', f"AI Quiz - {topic}"),
             "description": generated_data.get('description', ''),
             "difficulty": difficulty,
-            "questions": generated_data.get('questions', []),
+            "questions": unique,
             "created_at": datetime.now().isoformat(),
-            "total_points": len(generated_data.get('questions', [])) * 10,
+            "total_points": len(unique) * 10,
             "generated_by": "AI",
             "topic": topic
         })
@@ -663,9 +690,6 @@ def generate_ai_questions(room_code):
     """Generate AI questions for the quiz room - IMPROVED VERSION"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     try:
@@ -695,6 +719,8 @@ def generate_ai_questions(room_code):
                 "error": "Cannot add questions after quiz started"
             }), 400
 
+        existing_questions = room.get("questions", [])
+        seen = {_question_key(question) for question in existing_questions}
         generated_questions = []
 
         # ✅ IMPROVED: Generate questions for each difficulty level with better filtering
@@ -733,9 +759,11 @@ def generate_ai_questions(room_code):
 
             print(f"📋 After topic filtering: {len(difficulty_questions)} {difficulty} questions available")
 
-            # Select random questions (up to the requested count)
-            selected = random.sample(difficulty_questions, min(count, len(difficulty_questions))) if difficulty_questions else []
-            
+            random.shuffle(difficulty_questions)
+            available = _unique_questions(difficulty_questions, set(seen))
+            selected = available[:count]
+            seen.update(_question_key(question) for question in selected)
+
             print(f"✅ Selected {len(selected)} {difficulty} questions")
 
             # Convert selected questions to room format
@@ -761,13 +789,16 @@ def generate_ai_questions(room_code):
 
         # Add generated questions to room
         if generated_questions:
-            db.quiz_rooms.update_one(
-                {"room_code": room_code.upper()},
+            update = db.quiz_rooms.update_one(
+                {"room_code": room_code.upper(), "status": "waiting", "questions": existing_questions},
                 {
                     "$push": {"questions": {"$each": generated_questions}},
                     "$set": {"updated_at": datetime.now()}
                 }
             )
+
+            if not update.matched_count:
+                return jsonify({"success": False, "error": "Quiz questions changed. Try again."}), 409
 
             return jsonify({
                 "success": True,
@@ -826,9 +857,6 @@ def add_question(room_code):
     """Host adds a manual question to the quiz room"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     try:
@@ -898,9 +926,6 @@ def remove_question(room_code, question_id):
     """Host removes a question from the quiz room"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "DELETE,OPTIONS")
         return response
 
     try:
@@ -948,7 +973,6 @@ def get_room_info(room_code):
     """Get quiz room information"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
         return response
 
     try:
@@ -988,9 +1012,6 @@ def start_quiz_room(room_code):
     """Host starts the quiz room"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     try:
@@ -1041,9 +1062,6 @@ def end_quiz_room(room_code):
     """Host ends the quiz room"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     try:
@@ -1079,7 +1097,6 @@ def get_room_participants(room_code):
     """Get all participants in a quiz room (for host)"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
         return response
     
     try:
@@ -1116,9 +1133,6 @@ def remove_participant(room_code, username):
     """Host removes a participant from the quiz room"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "DELETE,OPTIONS")
         return response
     
     try:
@@ -1157,7 +1171,6 @@ def get_all_quizzes():
     """Get all traditional quizzes"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
         return response
 
     try:
@@ -1191,9 +1204,6 @@ def create_quiz():
     """Create new traditional quiz"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     try:
@@ -1229,7 +1239,6 @@ def get_quiz_by_id(quiz_id):
     """Get specific quiz by ID"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
         return response
 
     try:
@@ -1257,9 +1266,6 @@ def submit_traditional_quiz(quiz_id):
     """Submit traditional quiz answers, store result, and log user activity."""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     try:

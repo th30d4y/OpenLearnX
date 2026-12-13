@@ -11,6 +11,8 @@ import hashlib
 import random
 import threading
 from bson import ObjectId
+from functools import lru_cache
+from pymongo import MongoClient
 from routes.admin import admin_required
 
 import logging
@@ -41,40 +43,17 @@ def get_user_from_token(token):
         logger.error(f"Error decoding JWT token: {str(e)}")
         return None, None
 
-def create_isolated_mongodb_connection():
-    """Create MongoDB connection with proper configuration"""
-    try:
-        from pymongo import MongoClient
-        
-        # Get MongoDB URI from environment or config
-        mongodb_uri = os.environ.get('MONGODB_URI', 'mongodb://localhost:27017/')
-        
-        print(f"📊 Creating ISOLATED MongoDB connection: {mongodb_uri}")
-        
-        # Create client with minimal configuration
-        client = MongoClient(
-            mongodb_uri,
-            serverSelectionTimeoutMS=5000,
-            socketTimeoutMS=5000,
-            connectTimeoutMS=5000,
-            maxPoolSize=5,
-            minPoolSize=1,
-            connect=True,
-            retryWrites=False,
-            retryReads=False
-        )
-        
-        db = client.openlearnx
-        
-        # Simple ping test
-        result = db.command('ping')
-        print(f"✅ ISOLATED connection successful: {result}")
-        
-        return db
-        
-    except Exception as e:
-        print(f"❌ ISOLATED connection failed: {e}")
-        return None
+@lru_cache(maxsize=1)
+def get_certificate_database():
+    """Share a lazy MongoDB connection pool across certificate requests."""
+    uri = os.environ.get("MONGODB_URI", "mongodb://localhost:27017/")
+    client = MongoClient(
+        uri,
+        serverSelectionTimeoutMS=5000,
+        socketTimeoutMS=5000,
+        connectTimeoutMS=5000,
+    )
+    return client.get_default_database(default="openlearnx")
 
 def generate_user_specific_unique_certificate_id(user_name, wallet_id, user_id):
     """
@@ -138,42 +117,6 @@ def generate_unique_share_code():
     print(f"🔗 Generated share code: {share_code}")
     return share_code
 
-def isolated_database_test(db):
-    """Test database operations"""
-    try:
-        print("🧪 Starting database test...")
-        
-        test_collection_name = f"test_{int(time.time())}"
-        test_collection = db[test_collection_name]
-        
-        test_doc = {
-            "test": True,
-            "timestamp": datetime.now().isoformat(),
-            "random": str(uuid.uuid4())[:8]
-        }
-        
-        insert_result = test_collection.insert_one(test_doc)
-        
-        if insert_result and insert_result.inserted_id:
-            print(f"✅ Insert successful: {insert_result.inserted_id}")
-        else:
-            return False
-        
-        found_doc = test_collection.find_one({"_id": insert_result.inserted_id})
-        
-        if found_doc:
-            print(f"✅ Document verified")
-        else:
-            return False
-        
-        test_collection.drop()
-        print("✅ Test completed successfully!")
-        return True
-        
-    except Exception as e:
-        print(f"❌ Database test failed: {e}")
-        return False
-
 def encrypt_wallet_id(wallet_id):
     """Encrypt wallet ID with AES-256-CBC using the configured AES_ENCRYPTION_KEY.
 
@@ -215,20 +158,9 @@ def test_database():
         print("🧪 TESTING DATABASE CONNECTION")
         print("="*50)
         
-        db = create_isolated_mongodb_connection()
-        if db is None:
-            return jsonify({
-                "success": False,
-                "error": "Database connection failed",
-                "message": "Could not establish database connection"
-            }), 500
+        db = get_certificate_database()
+        db.command("ping")
         
-        if not isolated_database_test(db):
-            return jsonify({
-                "success": False,
-                "error": "Database test failed",
-                "message": "Database operations failed"
-            }), 500
         
         try:
             cert_count = db.certificates.count_documents({})
@@ -306,15 +238,11 @@ def mint_certificate():
         
         # Create database connection
         print("\n📊 CREATING DATABASE CONNECTION...")
-        db = create_isolated_mongodb_connection()
-        if db is None:
-            return jsonify({"error": "Database connection failed"}), 500
+        db = get_certificate_database()
         
         print("✅ Database connection created!")
         
         # Test database
-        if not isolated_database_test(db):
-            return jsonify({"error": "Database operations failed"}), 500
         
         # The user must have completed every lesson of the course
         progress = db.user_courses.find_one({"user_id": user_id, "course_id": data['course_id']}) or {}
@@ -622,9 +550,7 @@ def get_certificate_by_id(certificate_id):
     try:
         print(f"🔍 Looking up certificate: {certificate_id}")
         
-        db = create_isolated_mongodb_connection()
-        if db is None:
-            return jsonify({"error": "Database connection failed"}), 500
+        db = get_certificate_database()
         
         certificate = db.certificates.find_one({
             "$or": [
@@ -711,13 +637,7 @@ def verify_certificate_by_code(share_code):
         return jsonify({'status': 'ok'})
     
     try:
-        db = create_isolated_mongodb_connection()
-        if db is None:
-            return jsonify({
-                "success": False,
-                "verified": False,
-                "message": "Database connection failed"
-            }), 500
+        db = get_certificate_database()
         
         certificate = db.certificates.find_one({
             "$or": [
@@ -809,9 +729,7 @@ def get_user_certificates(user_id):
         if not owns:
             return jsonify({"error": "Unauthorized - can only view your own certificates"}), 403
         
-        db = create_isolated_mongodb_connection()
-        if db is None:
-            return jsonify({"error": "Database connection failed"}), 500
+        db = get_certificate_database()
 
         normalized_user_id = str(user_id).strip()
         if normalized_user_id.startswith("0x"):
@@ -873,9 +791,7 @@ def get_user_certificates(user_id):
 def list_all_certificates():
     """List certificates (admin only, paginated)"""
     try:
-        db = create_isolated_mongodb_connection()
-        if db is None:
-            return jsonify({"error": "Database connection failed"}), 500
+        db = get_certificate_database()
 
         try:
             page = max(int(request.args.get('page', 1)), 1)
@@ -997,9 +913,7 @@ def download_certificate(certificate_id):
         return jsonify({'status': 'ok'})
     
     try:
-        db = create_isolated_mongodb_connection()
-        if db is None:
-            return jsonify({"error": "Database connection failed"}), 500
+        db = get_certificate_database()
         
         certificate = db.certificates.find_one({
             "$or": [
@@ -1032,9 +946,7 @@ def track_certificate_share(certificate_id):
         return jsonify({'status': 'ok'})
     
     try:
-        db = create_isolated_mongodb_connection()
-        if db is None:
-            return jsonify({"error": "Database connection failed"}), 500
+        db = get_certificate_database()
         
         result = db.certificates.update_one(
             {

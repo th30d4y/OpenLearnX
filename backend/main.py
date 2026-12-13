@@ -5,11 +5,13 @@ import uuid
 import random
 import string
 from datetime import datetime, timedelta
+from utils.audit_queue import enqueue_audit
+from werkzeug.exceptions import BadRequest
 from flask import Flask, jsonify, request, make_response, g
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager, jwt_required, get_jwt_identity, create_access_token
 from dotenv import load_dotenv
-from pymongo import MongoClient
+from utils.database import get_database
 from bson import ObjectId
 import hashlib
 import time
@@ -263,9 +265,10 @@ CORS(app, resources={r"/api/*": {
         "X-Requested-With",
         "X-User-ID",
         "X-Session-Token",
+        "X-Host-Token",
         "X-Firebase-Token"
     ],
-    "expose_headers": ["Authorization", "X-Total-Count", "X-Rate-Limit", "Content-Type"],
+    "expose_headers": ["Authorization", "X-Total-Count", "X-Rate-Limit", "Content-Type", "Server-Timing"],
     "supports_credentials": True,
     "max_age": 3600
 }})
@@ -445,8 +448,18 @@ def _redact_text(text):
 
 
 @app.before_request
+def reject_malformed_json():
+    if request.path.startswith("/api/") and request.method in ("POST", "PUT", "PATCH", "DELETE") and request.is_json:
+        try:
+            request.get_json()
+        except BadRequest:
+            return jsonify({"error": "Malformed JSON request body"}), 400
+
+
+@app.before_request
 def capture_request_start_and_payload():
     g.request_start_time = time.time()
+    g.request_monotonic_start = time.perf_counter()
     g.suspicious_matches = []
     if request.method == "OPTIONS":
         return None
@@ -488,13 +501,29 @@ def capture_request_start_and_payload():
         g.suspicious_matches = _detect_suspicious_payload(raw_payload)
 
 
+def _persist_request_audit(document):
+    try:
+        database = get_db()
+        if database is not None:
+            database.security_logs.insert_one(document)
+    except Exception:
+        logger.exception("Could not persist request audit record")
+
+
+@app.after_request
+def add_server_timing(response):
+    start = getattr(g, "request_monotonic_start", None)
+    if start is not None and request.path.startswith("/api/"):
+        elapsed_ms = (time.perf_counter() - start) * 1000
+        response.headers.add("Server-Timing", f"app;dur={elapsed_ms:.2f}")
+    return response
+
+
 @app.after_request
 def write_request_audit_log(response):
+    if request.method == "OPTIONS":
+        return response
     try:
-        db = get_db()
-        if db is None:
-            return response
-
         start = getattr(g, "request_start_time", None)
         duration_ms = int((time.time() - start) * 1000) if start else 0
 
@@ -528,33 +557,6 @@ def write_request_audit_log(response):
         except Exception:
             auth_user_id = None
 
-        response_body_preview = ""
-        try:
-            response_body_preview = response.get_data(as_text=True)[:4000]
-        except Exception:
-            response_body_preview = ""
-
-        response_content_type = response.headers.get("Content-Type", "")
-        parsed_response_json = None
-        if response_body_preview and "json" in response_content_type.lower():
-            try:
-                parsed_response_json = json.loads(response_body_preview)
-            except Exception:
-                parsed_response_json = None
-
-        system_usage = {}
-        if psutil is not None:
-            try:
-                vm = psutil.virtual_memory()
-                system_usage = {
-                    "cpu_percent": psutil.cpu_percent(interval=None),
-                    "memory_percent": vm.percent,
-                    "memory_used_mb": round(vm.used / (1024 * 1024), 2),
-                    "memory_available_mb": round(vm.available / (1024 * 1024), 2),
-                }
-            except Exception:
-                system_usage = {}
-
         event_type = _infer_event_type(request.path, request.method, response.status_code, suspicious=suspicious)
         action = f"{request.method} {request.path}"
 
@@ -566,7 +568,7 @@ def write_request_audit_log(response):
             "severity": "warning" if suspicious or response.status_code >= 400 else "info",
             "path": request.path,
             "method": request.method,
-            "query": dict(request.args),
+            "query": _redact_value(dict(request.args)),
             "ip": ip,
             "user_agent": request.headers.get("User-Agent", ""),
             "origin": request.headers.get("Origin", ""),
@@ -575,7 +577,6 @@ def write_request_audit_log(response):
                 "suspicious_matches": suspicious_matches,
                 "content_type": request.headers.get("Content-Type", ""),
                 "request_body": _redact_text(request_payload_preview),
-                "response_body": _redact_text(response_body_preview),
                 "request_details": {
                     "query": _redact_value(dict(request.args)),
                     "json": _redact_value(request_json_payload),
@@ -584,11 +585,9 @@ def write_request_audit_log(response):
                     "content_length": request.content_length,
                 },
                 "response_details": {
-                    "content_type": response_content_type,
-                    "content_length": response.calculate_content_length(),
-                    "json": _redact_value(parsed_response_json),
+                    "content_type": response.headers.get("Content-Type", ""),
+                    "content_length": response.content_length,
                 },
-                "usage": system_usage,
                 "duration_ms": duration_ms,
                 "auth_user_id": auth_user_id,
                 "auth_wallet_address": auth_wallet_address,
@@ -596,7 +595,8 @@ def write_request_audit_log(response):
             }
         }
 
-        db.security_logs.insert_one(log_doc)
+        if not enqueue_audit(_persist_request_audit, log_doc):
+            logger.warning("Request audit queue unavailable or full")
     except Exception as e:
         logger.debug(f"Audit log write skipped: {e}")
 
@@ -623,7 +623,6 @@ def initialize_services():
         mongo_service = MongoService(app.config['MONGODB_URI'])
         app.config['MONGO_SERVICE'] = mongo_service
         services_initialized['mongodb'] = True
-        logger.info(f"✅ MongoService initialized with URI: {app.config['MONGODB_URI']}")
     except Exception as e:
         services_initialized['mongodb'] = False
         logger.error(f"❌ Failed MongoService init: {e}")
@@ -702,20 +701,10 @@ def register_blueprints():
 blueprints_registered, blueprints_failed = register_blueprints()
 
 # ✅ FIXED: Database connection with proper None handling
-_mongo_client = None
-
-
 def get_db():
-    """Get MongoDB database connection"""
-    global _mongo_client
+    """Get the shared MongoDB database."""
     try:
-        # MongoClient is thread-safe and pools connections; create it once.
-        if _mongo_client is None:
-            _mongo_client = MongoClient(app.config['MONGODB_URI'])
-        db = _mongo_client.openlearnx
-        # Test the connection
-        db.command('ismaster')
-        return db
+        return get_database(app.config["MONGODB_URI"])
     except Exception as e:
         logger.error(f"Database connection failed: {e}")
         return None
@@ -951,7 +940,6 @@ def internal_error(e):
 if __name__ == "__main__":
     print("🚀 Starting OpenLearnX Professional Dashboard Backend v5.0.0")
     print("📊 Features: Comprehensive Analytics, Real-time Data, Blueprint-based Certificate System")
-    print(f"🔗 MongoDB URI: {app.config['MONGODB_URI']}")
     print(f"🌐 Web3 Provider: {app.config['WEB3_PROVIDER_URL']}")
     print(f"📄 Contract Address: {app.config['CONTRACT_ADDRESS']}")
     print(f"🔐 JWT Expiration: {os.getenv('JWT_EXPIRATION_HOURS', 168)} hours")

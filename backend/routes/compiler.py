@@ -1,10 +1,9 @@
 from datetime import datetime
 import logging
-import os
 
 from flask import Blueprint, current_app, jsonify, request
 import jwt
-from pymongo import MongoClient
+from utils.database import get_database
 
 from services.real_compiler_service import real_compiler_service
 
@@ -13,16 +12,11 @@ logger = logging.getLogger(__name__)
 from utils.rate_limit import rate_limit
 bp = Blueprint("compiler", __name__)
 
-mongo_uri = os.getenv("MONGODB_URI", "mongodb://localhost:27017/")
-client = MongoClient(mongo_uri)
-db = client.openlearnx
+db = get_database()
 
 
 def _json_response(payload, status=200):
     response = jsonify(payload)
-    response.headers.add("Access-Control-Allow-Origin", "*")
-    response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-    response.headers.add("Access-Control-Allow-Methods", "GET,POST,OPTIONS")
     return response, status
 
 
@@ -237,6 +231,18 @@ def compiler_test():
         "cpp": "#include <iostream>\nint main(){ std::cout << \"ok\\n\"; return 0; }",
         "go": "package main\nimport \"fmt\"\nfunc main(){ fmt.Println(\"ok\") }",
         "rust": "fn main(){ println!(\"ok\"); }",
+
+        "bash": 'printf "%s\n" ok',
+        "ruby": 'puts "ok"',
+        "php": '<?php echo "ok";',
+        "r": 'print("ok")',
+        "julia": 'println("ok")',
+        "perl": 'print "ok";',
+        "lua": 'print("ok")',
+        "swift": 'print("ok")',
+        "typescript": 'const output: string = "ok"; console.log(output);',
+        "csharp": 'using System; class Program { static void Main() { Console.WriteLine("ok"); } }',
+        "groovy": 'println "ok"',
     }
 
     if language not in smoke_code:
