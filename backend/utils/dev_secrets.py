@@ -25,6 +25,34 @@ import time
 _DEV_SECRET_FILE_MODE = stat.S_IRUSR | stat.S_IWUSR
 _DEV_SECRET_DIR_MODE = stat.S_IRWXU
 _DEV_SECRET_FORBIDDEN_MODE_BITS = stat.S_IRWXG | stat.S_IRWXO
+_IS_POSIX = os.name == 'posix'
+
+
+def _get_current_uid():
+    """Return the current user id, or None on platforms without one.
+
+    ``os.geteuid``/``os.getuid`` are Unix-only; Windows has neither. There the
+    temp directory is already per-user, so callers can omit the uid suffix.
+    """
+    for attr in ('geteuid', 'getuid'):
+        getter = getattr(os, attr, None)
+        if getter is not None:
+            return getter()
+    return None
+
+
+def _is_owned_by_current_user(st) -> bool:
+    """Return True if ``st`` belongs to the current user (always on Windows)."""
+    uid = _get_current_uid()
+    return uid is None or st.st_uid == uid
+
+
+def _has_forbidden_mode_bits(st) -> bool:
+    """Return True if ``st`` is group/world accessible.
+
+    Windows has no POSIX ownership/permission bits to enforce here.
+    """
+    return _IS_POSIX and bool(stat.S_IMODE(st.st_mode) & _DEV_SECRET_FORBIDDEN_MODE_BITS)
 
 # Secrets already established (read from a secure file or persisted by this
 # process), keyed by (name, primary path, fallback path) so that every caller
@@ -43,8 +71,9 @@ def get_dev_secret_file_path(name: str) -> str:
 
 def get_dev_fallback_secret_dir_path() -> str:
     """Return the per-user private directory holding fallback secrets."""
-    uid = os.geteuid() if hasattr(os, 'geteuid') else os.getuid()
-    return os.path.join(tempfile.gettempdir(), f'.openlearnx_dev_secrets_{uid}')
+    uid = _get_current_uid()
+    suffix = f'_{uid}' if uid is not None else ''
+    return os.path.join(tempfile.gettempdir(), f'.openlearnx_dev_secrets{suffix}')
 
 
 def _get_fallback_secret_file_path(name: str) -> str:
@@ -60,21 +89,41 @@ def _is_secure_secret_file(path: str) -> bool:
         return False
     if not stat.S_ISREG(st.st_mode):
         return False
-    if st.st_uid != os.geteuid():
+    if not _is_owned_by_current_user(st):
         return False
-    if stat.S_IMODE(st.st_mode) & _DEV_SECRET_FORBIDDEN_MODE_BITS:
+    if _has_forbidden_mode_bits(st):
         return False
     return True
 
 
 def _read_secret_from_path(path: str):
-    if not _is_secure_secret_file(path):
-        return None
+    """Read ``path`` only if the opened file itself is a secure secret file.
+
+    Opening with ``O_NOFOLLOW`` and validating the descriptor with
+    ``fstat()`` closes the race between a pathname check and the read, so a
+    symlink swapped in at the final path component cannot redirect the read.
+    Parent directories still need descriptor-anchored traversal.
+    """
+    flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0)
     try:
-        with open(path, 'r') as f:
-            value = f.read().strip()
+        fd = os.open(path, flags)
     except OSError:
         return None
+    with os.fdopen(fd, 'r') as f:
+        try:
+            st = os.fstat(f.fileno())
+        except OSError:
+            return None
+        if not stat.S_ISREG(st.st_mode):
+            return None
+        if not _is_owned_by_current_user(st):
+            return None
+        if _has_forbidden_mode_bits(st):
+            return None
+        try:
+            value = f.read().strip()
+        except OSError:
+            return None
     return value or None
 
 
@@ -178,12 +227,12 @@ def _ensure_secure_fallback_dir(dir_path: str, name: str, primary_path: str, fal
         )
     # A directory we just created cannot have been pre-placed by anyone
     # else; only a pre-existing one needs the ownership check.
-    if not created and st.st_uid != os.geteuid():
+    if not created and not _is_owned_by_current_user(st):
         raise _persistence_error(
             name, primary_path, fallback_path,
             f"fallback directory {dir_path!r} is owned by another user",
         )
-    if stat.S_IMODE(st.st_mode) & _DEV_SECRET_FORBIDDEN_MODE_BITS:
+    if _has_forbidden_mode_bits(st):
         # We own it, so tightening its permissions is safe.
         try:
             os.chmod(dir_path, _DEV_SECRET_DIR_MODE)
@@ -193,7 +242,7 @@ def _ensure_secure_fallback_dir(dir_path: str, name: str, primary_path: str, fal
                 f"cannot restrict fallback directory {dir_path!r} to mode 0700 ({exc})",
             ) from exc
         st = os.lstat(dir_path)
-        if stat.S_IMODE(st.st_mode) & _DEV_SECRET_FORBIDDEN_MODE_BITS:
+        if _has_forbidden_mode_bits(st):
             raise _persistence_error(
                 name, primary_path, fallback_path,
                 f"fallback directory {dir_path!r} remains group/world accessible",
@@ -207,11 +256,13 @@ def _get_or_create_fallback_secret(name: str, primary_path: str) -> str:
     established there.
     """
     fallback_path = _get_fallback_secret_file_path(name)
+    dir_path = get_dev_fallback_secret_dir_path()
+    # Validate/repair the directory before trusting any file inside it: a
+    # group/world-writable or symlinked directory makes its contents unsafe.
+    _ensure_secure_fallback_dir(dir_path, name, primary_path, fallback_path)
     secret = _wait_for_secret(fallback_path) if _is_secure_secret_file(fallback_path) else None
     if secret is not None:
         return secret
-    dir_path = get_dev_fallback_secret_dir_path()
-    _ensure_secure_fallback_dir(dir_path, name, primary_path, fallback_path)
     # Another process may have won the race while we ensured the directory.
     secret = _read_secret_from_path(fallback_path)
     if secret is not None:

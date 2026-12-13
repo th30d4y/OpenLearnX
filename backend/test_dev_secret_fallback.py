@@ -75,16 +75,17 @@ class DevFallbackSecretTests(unittest.TestCase):
         with open(path, 'w') as f:
             f.write('attacker-chosen-secret')
         os.chmod(path, 0o600)
-        real_is_secure = dev._is_secure_secret_file
+        real_is_owned = dev._is_owned_by_current_user
+        primary_st = os.stat(path)
 
-        def fake_is_secure(p):
+        def fake_is_owned(st):
             # Simulate the predictable file belonging to another user while
             # leaving the (genuinely ours) fallback checks untouched.
-            if os.path.abspath(p) == os.path.abspath(path):
+            if (st.st_dev, st.st_ino) == (primary_st.st_dev, primary_st.st_ino):
                 return False
-            return real_is_secure(p)
+            return real_is_owned(st)
 
-        with mock.patch.object(dev, '_is_secure_secret_file', fake_is_secure):
+        with mock.patch.object(dev, '_is_owned_by_current_user', fake_is_owned):
             s1 = dev.get_dev_fallback_secret(self.name)
         self.assertNotEqual(s1, 'attacker-chosen-secret')
         self.assertRegex(s1, r'^[0-9a-f]{64}$')
@@ -122,6 +123,49 @@ class DevFallbackSecretTests(unittest.TestCase):
         # different ephemeral key.
         with self.assertRaises(dev.DevSecretPersistenceError):
             dev.get_dev_fallback_secret(self.name)
+
+    def test_current_uid_tolerates_missing_unix_apis(self):
+        # Windows has neither os.geteuid nor os.getuid.
+        with mock.patch.object(dev.os, 'geteuid', None), \
+                mock.patch.object(dev.os, 'getuid', None):
+            self.assertIsNone(dev._get_current_uid())
+
+    def test_works_without_uid_or_posix_permissions(self):
+        # Simulate Windows: no uid APIs and no POSIX mode-bit semantics.
+        with mock.patch.object(dev, '_get_current_uid', return_value=None), \
+                mock.patch.object(dev, '_IS_POSIX', False):
+            dir_path = dev.get_dev_fallback_secret_dir_path()
+            self.assertFalse(dir_path.endswith('_None'))
+            s1 = dev.get_dev_fallback_secret(self.name)
+            # Exercise the read path too (bypass the in-process cache).
+            self.assertEqual(dev._read_secret_from_path(self.secret_path()), s1)
+        self.assertRegex(s1, r'^[0-9a-f]{64}$')
+
+    def test_read_validates_opened_file_not_pathname(self):
+        # Simulate a swap between a pathname check and the read: the path is
+        # now a symlink to a otherwise-valid secret file.
+        target = os.path.join(self.tmp, 'valid-target')
+        with open(target, 'w') as f:
+            f.write('target-secret')
+        os.chmod(target, 0o600)
+        link = self.secret_path()
+        os.symlink(target, link)
+        with mock.patch.object(dev, '_is_secure_secret_file', return_value=True):
+            self.assertIsNone(dev._read_secret_from_path(link))
+
+    def test_repairs_fallback_dir_permissions_before_reuse(self):
+        path = self.secret_path()
+        with open(path, 'w') as f:
+            f.write('attacker-chosen-secret')
+        os.chmod(path, 0o644)
+        dir_path = dev.get_dev_fallback_secret_dir_path()
+        os.mkdir(dir_path, 0o700)
+        with open(self.fallback_path(), 'w') as f:
+            f.write('shared-fallback-secret')
+        os.chmod(self.fallback_path(), 0o600)
+        os.chmod(dir_path, 0o777)
+        self.assertEqual(dev.get_dev_fallback_secret(self.name), 'shared-fallback-secret')
+        self.assertEqual(stat.S_IMODE(os.stat(dir_path).st_mode), 0o700)
 
     def test_single_implementation_in_main_and_auth(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
