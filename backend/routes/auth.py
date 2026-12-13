@@ -5,6 +5,7 @@ from pymongo import MongoClient
 import os
 import uuid
 import jwt
+import secrets
 import logging
 from eth_account.messages import encode_defunct
 from web3 import Web3
@@ -63,9 +64,18 @@ def get_nonce():
                 "error": "Wallet address required"
             }), 400
         
-        # Generate unique nonce
+        # Generate a single-use nonce bound to this wallet; it expires after 5 minutes
         nonce = str(uuid.uuid4())
         timestamp = datetime.now().isoformat()
+        try:
+            db.auth_nonces.create_index("created_at", expireAfterSeconds=300)
+        except Exception:
+            pass
+        db.auth_nonces.insert_one({
+            "nonce": nonce,
+            "wallet_address": str(wallet_address).lower(),
+            "created_at": datetime.utcnow(),
+        })
         
         # Create message to sign
         message = f"Sign this message to authenticate with OpenLearnX:\n\nNonce: {nonce}\nTimestamp: {timestamp}\nAddress: {wallet_address}"
@@ -127,6 +137,21 @@ def verify_signature():
                 "error": "Invalid signature"
             }), 401
         
+        # The signed message must carry a nonce we issued for this wallet; consume it
+        # so the same signature can never be replayed.
+        nonce_match = re.search(r"Nonce: ([0-9a-fA-F-]{36})", message)
+        address_match = re.search(r"Address: (0x[0-9a-fA-F]{40})", message)
+        if (not nonce_match or not address_match
+                or address_match.group(1).lower() != wallet_address.lower()
+                or not db.auth_nonces.find_one_and_delete({
+                    "nonce": nonce_match.group(1),
+                    "wallet_address": wallet_address.lower(),
+                })):
+            return jsonify({
+                "success": False,
+                "error": "Invalid or expired nonce"
+            }), 401
+
         # Check if user exists, create if not
         user = db.users.find_one({"wallet_address": wallet_address.lower()})
         
