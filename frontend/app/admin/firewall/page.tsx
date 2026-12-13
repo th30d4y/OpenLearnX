@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
+import { getAdminToken, clearAdminToken } from "@/lib/admin-auth"
 
 const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
 
@@ -43,7 +44,7 @@ export default function AdminFirewallPage() {
   const [message, setMessage] = useState("")
   const [form, setForm] = useState<RuleForm>(initialRuleForm)
 
-  const getToken = () => localStorage.getItem("admin_token")
+  const getToken = getAdminToken
   const headers = () => {
     const token = getToken()
     return {
@@ -60,7 +61,7 @@ export default function AdminFirewallPage() {
     }
     const resp = await fetch(`${API_BASE}/api/admin/test`, { headers: headers() })
     if (!resp.ok) {
-      localStorage.removeItem("admin_token")
+      clearAdminToken()
       router.push("/admin/login")
       return false
     }

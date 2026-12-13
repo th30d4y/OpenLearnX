@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
+import { getAdminToken, clearAdminToken } from "@/lib/admin-auth"
 
 const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
 
@@ -24,7 +25,7 @@ export default function AdminReportsPage() {
   const [usageReport, setUsageReport] = useState<UsageReport>({})
   const [securityReport, setSecurityReport] = useState<SecurityReport>({})
 
-  const getToken = () => localStorage.getItem("admin_token")
+  const getToken = getAdminToken
   const headers = () => {
     const token = getToken()
     return {
@@ -41,7 +42,7 @@ export default function AdminReportsPage() {
     }
     const resp = await fetch(`${API_BASE}/api/admin/test`, { headers: headers() })
     if (!resp.ok) {
-      localStorage.removeItem("admin_token")
+      clearAdminToken()
       router.push("/admin/login")
       return false
     }

@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
+import { getAdminToken, clearAdminToken } from "@/lib/admin-auth"
 
 type UserDoc = Record<string, unknown>
 
@@ -46,7 +47,7 @@ export default function AdminUsersPage() {
   const [editId, setEditId] = useState("")
   const [editForm, setEditForm] = useState<UserFormState>(initialUserForm)
 
-  const getToken = () => localStorage.getItem("admin_token")
+  const getToken = getAdminToken
 
   const headers = () => {
     const token = getToken()
@@ -65,7 +66,7 @@ export default function AdminUsersPage() {
 
     const resp = await fetch(`${API_BASE}/api/admin/test`, { headers: headers() })
     if (!resp.ok) {
-      localStorage.removeItem("admin_token")
+      clearAdminToken()
       router.push("/admin/login")
       return false
     }
