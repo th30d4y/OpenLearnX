@@ -64,8 +64,18 @@ def _ensure_username_index():
 
 def _username_taken(normalized, user_id):
     """True if another user already owns ``normalized`` (case-insensitive)."""
-    return db.user_profiles.find_one({
+    cond = {
         "username_normalized": normalized,
+        "user_id": {"$ne": user_id},
+    }
+    existing = db.user_profiles.find_one(cond)
+    if existing:
+        return True
+    # Legacy check: also prevent claiming a display_name that another user
+    # already owns, even if they lack username_normalized (partial index
+    # excludes those profiles, making concurrent claims race-unsafe).
+    return db.user_profiles.find_one({
+        "display_name": normalized,
         "user_id": {"$ne": user_id},
     }) is not None
 
