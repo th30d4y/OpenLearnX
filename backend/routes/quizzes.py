@@ -793,6 +793,11 @@ def add_question(room_code):
                 "error": "Question text, options, and correct answer are required"
             }), 400
 
+        if not isinstance(options, list) or len(options) < 2 or not all(isinstance(o, str) and o.strip() for o in options):
+            return jsonify({"success": False, "error": "At least two non-empty text options are required"}), 400
+        if str(correct_answer).strip().lower() not in [o.strip().lower() for o in options]:
+            return jsonify({"success": False, "error": "Correct answer must match one of the options"}), 400
+
         db = get_db()
         room = db.quiz_rooms.find_one({"room_code": room_code.upper()})
         if not room:
