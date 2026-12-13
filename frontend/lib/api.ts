@@ -13,17 +13,35 @@ const api = axios.create({
   timeout: 10000, // 10 second timeout
 })
 
+const SESSION_KEYS = [
+  "openlearnx_jwt_token",
+  "openlearnx_token",
+  "openlearnx_user",
+  "openlearnx_wallet",
+  "openlearnx_auth_method",
+]
+
+// Requests that legitimately return 401 while the user is signing in.
+const AUTH_ENDPOINT = /\/api\/auth\/(login|register|verify|wallet-login|nonce)/
+
+function handleUnauthorized(url: string, sentToken: boolean) {
+  // Only treat it as an expired session if we actually sent a token.
+  if (!sentToken || AUTH_ENDPOINT.test(url)) return
+  SESSION_KEYS.forEach((key) => localStorage.removeItem(key))
+  if (!window.location.pathname.startsWith("/auth")) {
+    toast.error("Your session has expired. Please sign in again.", { id: "api-session-expired" })
+    window.location.assign("/auth/login")
+  }
+}
+
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem("openlearnx_jwt_token")
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`
+    if (typeof window !== "undefined") {
+      const token = localStorage.getItem("openlearnx_jwt_token") || localStorage.getItem("openlearnx_token")
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`
+      }
     }
-    console.log("📤 API Request:", {
-      method: config.method?.toUpperCase(),
-      url: config.url,
-      baseURL: config.baseURL,
-    })
     return config
   },
   (error) => {
@@ -33,14 +51,11 @@ api.interceptors.request.use(
 )
 
 api.interceptors.response.use(
-  (response) => {
-    console.log("📥 API Response:", {
-      status: response.status,
-      url: response.config.url,
-    })
-    return response
-  },
+  (response) => response,
   (error) => {
+    if (error.response?.status === 401 && typeof window !== "undefined") {
+      handleUnauthorized(String(error.config?.url ?? ""), Boolean(error.config?.headers?.Authorization))
+    }
     if (error.response?.status === 429 && typeof window !== "undefined") {
       const retryAfter = String(error.response.headers?.["retry-after"] ?? "")
       const seconds = /^\d+$/.test(retryAfter) ? Number(retryAfter) : NaN
@@ -51,12 +66,6 @@ api.interceptors.response.use(
         { id: "api-rate-limit" },
       )
     }
-    console.error("❌ API Response error:", {
-      status: error.response?.status,
-      url: error.config?.url,
-      message: error.message,
-      code: error.code,
-    })
     return Promise.reject(error)
   },
 )
