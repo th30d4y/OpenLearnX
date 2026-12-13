@@ -208,7 +208,7 @@ def get_comprehensive_stats():
         # Real calculations (no fake data)
         total_xp = calculate_real_total_xp(courses, quizzes, coding_submissions, achievements)
         completed_courses = len([c for c in courses if c.get('completed', False)])
-        courses_completed = len(courses) if courses else completed_courses
+        courses_completed = completed_courses
         coding_problems_solved = len(coding_submissions)
         quiz_accuracy = calculate_real_quiz_accuracy(quizzes)
         coding_streak = calculate_real_coding_streak(coding_submissions)
