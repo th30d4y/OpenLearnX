@@ -46,6 +46,9 @@ contract CertificateNFT is ERC721, ERC721URIStorage, Ownable {
         emit CertificateRevoked(tokenId);
     }
     
+    /// @notice Mint a certificate without result data. No subject or score is recorded
+    ///         (they stay empty/zero) so the contract never invents a result; use
+    ///         mintCertificateWithDetails when the subject and score are known.
     function mintCertificate(
         address to,
         string memory _tokenURI
@@ -56,16 +59,16 @@ contract CertificateNFT is ERC721, ERC721URIStorage, Ownable {
         _setTokenURI(newTokenId, _tokenURI);
         
         certificates[newTokenId] = Certificate({
-            subject: "General",
+            subject: "",
             studentName: "",
-            score: 100,
+            score: 0,
             timestamp: block.timestamp,
             verified: true
         });
         
         userCertificates[to].push(newTokenId);
         
-        emit CertificateMinted(newTokenId, to, "General", 100, _tokenURI);
+        emit CertificateMinted(newTokenId, to, "", 0, _tokenURI);
         
         return newTokenId;
     }

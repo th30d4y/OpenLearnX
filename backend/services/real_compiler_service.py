@@ -12,6 +12,115 @@ from typing import Any, Dict, List, Optional, Tuple
 import docker
 
 
+# ---------------------------------------------------------------------------
+# Static pre-screening for non-Python languages (defence in depth).
+#
+# The Docker sandbox (no network, no capabilities, non-root, read-only root) is
+# the real security boundary. This screen only rejects obvious abuse early.
+# A plain regex denylist is trivially bypassed by building a blocked string at
+# run time (``'child'+'_process'``) or by resolving a class by name through
+# reflection (GHSA-hhqx-vwf3-c8f5), so we:
+#   1. canonicalise the source (fold literal concatenation, decode escapes,
+#      drop block comments) and scan BOTH the original and canonical text, and
+#   2. reject the dynamic-resolution primitives that make static analysis
+#      impossible (non-literal ``require``, reflection, callable-by-name).
+# ---------------------------------------------------------------------------
+_STR_CONCAT_RE = re.compile(
+    r"""(["'])((?:(?!\1)[^\\\n])*)\1\s*(?:\+\+|\+|\.\.|\.|&)?\s*(["'])((?:(?!\3)[^\\\n])*)\3"""
+)
+_ESCAPE_RE = re.compile(r"\\(?:x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|u\{([0-9a-fA-F]{1,6})\})")
+_BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
+_TEMPLATE_LITERAL_RE = re.compile(r"`([^`$\\\n]*)`")
+_JS_LIKE = {"javascript", "typescript"}
+
+_NODE_DANGEROUS_MODULES = (
+    r"child_process|cluster|worker_threads|net|dgram|dns|tls|http2?|https|vm|v8|inspector"
+)
+
+# Rules scanned against the original AND the canonicalised source.
+_DYNAMIC_PATTERNS: Dict[str, List[str]] = {
+    "javascript": [
+        # require() must be given a plain string literal, never an expression.
+        r"\brequire\s*\(\s*(?![\"'][A-Za-z0-9_@:./\-]+[\"']\s*\))",
+        r"[\"'](?:node:)?(?:" + _NODE_DANGEROUS_MODULES + r")[\"']",
+        r"\bimport\s*\(",
+        r"\bmodule\s*\.\s*require\b",
+        r"\bprocess\s*(?:\[|\.\s*(?:mainModule|dlopen|binding)\b)",
+        r"\b(?:global|globalThis)\s*\[",
+        r"\.\s*constructor\b",
+        r"\bReflect\s*\.",
+        r"\bString\s*\.\s*fromCharCode\b",
+        r"\batob\s*\(",
+    ],
+    "java": [
+        r"\bClass\s*\.\s*forName\b",
+        r"\bjava\s*\.\s*lang\s*\.\s*reflect\b",
+        r"\.\s*(?:getMethods?|getDeclared(?:Methods?|Constructors?|Fields?)|getConstructors?)\s*\(",
+        r"\bMethodHandles?\b",
+        r"\bClassLoader\b",
+        r"\bjava\s*\.\s*lang\s*\.\s*(?:Runtime|ProcessBuilder|Process)\b",
+        r"[\"'](?:java\.lang\.)?(?:Runtime|ProcessBuilder|Process|getRuntime|exec)[\"']",
+        r"\b(?:ScriptEngine(?:Manager)?|javax\s*\.\s*script)\b",
+    ],
+    "csharp": [
+        r"\bSystem\s*\.\s*Reflection\b",
+        r"\bActivator\s*\.\s*CreateInstance\b",
+        r"\bType\s*\.\s*GetType\b",
+        r"\.\s*GetMethod\s*\(",
+        r"\bDllImport\b",
+        r"[\"'](?:System\.Diagnostics\.)?Process[\"']",
+    ],
+    "go": [
+        r"[\"`](?:os/exec|syscall|plugin|unsafe|net|net/[a-z/]+|runtime/cgo)[\"`]",
+        r"\breflect\s*\.",
+    ],
+    "rust": [
+        r"\bstd\s*::\s*(?:process|net|os|ffi)\b",
+        r"\buse\s+std\s*::\s*\{[^}]*\b(?:process|net|os|ffi)\b",
+        r"\bextern\b",
+        r"\basm!",
+    ],
+    "php": [
+        r"[\"'](?:system|exec|passthru|shell_exec|popen|proc_open|pcntl_exec|eval|assert)[\"']",
+        r"\b(?:exec|popen|pcntl_exec|call_user_func(?:_array)?|create_function|assert)\s*\(",
+        r"\$\w+\s*\(",
+    ],
+    "ruby": [
+        r"\b(?:send|public_send|__send__|const_get|instance_eval|class_eval|syscall|spawn|fork)\b",
+        r"\bKernel\b",
+        r"\b(?:IO\s*\.\s*popen|Open3)\b",
+        r"%x",
+    ],
+}
+_DYNAMIC_PATTERNS["typescript"] = _DYNAMIC_PATTERNS["javascript"]
+for _lang in ("kotlin", "scala", "groovy"):
+    _DYNAMIC_PATTERNS[_lang] = _DYNAMIC_PATTERNS["java"]
+_DYNAMIC_PATTERNS["groovy"] = _DYNAMIC_PATTERNS["java"] + [r"\b(?:GroovyShell|GroovyClassLoader|Eval)\b"]
+
+
+def _canonicalize_source(code: str, language: str) -> str:
+    """Return a normalised copy of ``code`` for pattern scanning only."""
+
+    def _unescape(match: "re.Match[str]") -> str:
+        hex_val = match.group(1) or match.group(2) or match.group(3)
+        try:
+            return chr(int(hex_val, 16))
+        except (ValueError, OverflowError):
+            return match.group(0)
+
+    text = _BLOCK_COMMENT_RE.sub(" ", code)
+    text = _ESCAPE_RE.sub(_unescape, text)
+    if language in _JS_LIKE:
+        text = _TEMPLATE_LITERAL_RE.sub(lambda m: '"' + m.group(1) + '"', text)
+    # Fold adjacent string literals ("a" + "b", "a" . "b", "a" "b") until stable.
+    for _ in range(64):
+        folded = _STR_CONCAT_RE.sub(lambda m: '"' + m.group(2) + m.group(4) + '"', text)
+        if folded == text:
+            break
+        text = folded
+    return text
+
+
 class RealCompilerService:
     def __init__(self):
         self.client = None
@@ -664,6 +773,22 @@ class RealCompilerService:
                         violations.append(
                             f"Blocked indirect access via subscript key: {slice_node.value}"
                         )
+
+        if language != "python":
+            # Scan the original and a canonical form so that string-splitting,
+            # escapes and comments cannot hide a blocked token.
+            variants = [code]
+            canonical = _canonicalize_source(code, language)
+            if canonical != code:
+                variants.append(canonical)
+            for pattern in self.blocked_patterns.get(language, []) + _DYNAMIC_PATTERNS.get(language, []):
+                if any(re.search(pattern, v, flags=re.IGNORECASE | re.MULTILINE) for v in variants):
+                    violations.append(f"Blocked pattern for {language}: {pattern}")
+            # Generic payloads are also checked against the canonical form.
+            for pattern in generic_patterns:
+                if canonical != code and re.search(pattern, canonical, flags=re.IGNORECASE):
+                    violations.append(f"Blocked high-risk pattern: {pattern}")
+            return len(violations) == 0, violations
 
         for pattern in self.blocked_patterns.get(language, []):
             if re.search(pattern, code, flags=re.IGNORECASE | re.MULTILINE):

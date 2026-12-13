@@ -1,4 +1,6 @@
 import hashlib
+import re
+from pymongo.errors import DuplicateKeyError
 from flask import Blueprint, request, jsonify
 from datetime import datetime, timedelta, timezone
 from utils.database import get_database
@@ -7,6 +9,8 @@ from bson import ObjectId
 import logging
 import uuid
 import jwt  # ✅ Add proper JWT import at top level
+
+USERNAME_PATTERN = re.compile(r"[A-Za-z0-9_.-]{3,30}")
 
 bp = Blueprint('dashboard', __name__)
 logger = logging.getLogger(__name__)
@@ -639,41 +643,49 @@ def set_username():
             }), 401
         
         data = request.get_json(silent=True) or {}
-        username = data.get('username', '').strip()
-        
-        if not username or len(username) < 3:
+        raw_username = data.get('username', '')
+        username = raw_username.strip() if isinstance(raw_username, str) else ''
+
+        if not USERNAME_PATTERN.fullmatch(username):
             return jsonify({
                 "success": False,
-                "error": "Username must be at least 3 characters long"
+                "error": "Username must be 3-30 characters: letters, numbers, dot, dash or underscore"
             }), 400
-        
-        # Check if username already exists
+
+        # Case-insensitive uniqueness (covers legacy profiles without display_name_lower)
         existing_user = db.user_profiles.find_one({
-            "display_name": username,
+            "$or": [
+                {"display_name_lower": username.lower()},
+                {"display_name": {"$regex": f"^{re.escape(username)}$", "$options": "i"}},
+            ],
             "user_id": {"$ne": user_id}
         })
-        
+
         if existing_user:
             return jsonify({
                 "success": False,
                 "error": "Username already taken"
-            }), 400
-        
+            }), 409
+
         # Update or create user profile
         profile_data = {
             "user_id": user_id,
             "wallet_address": wallet_address,
             "display_name": username,
+            "display_name_lower": username.lower(),
             "username_set": True,
             "updated_at": datetime.now()
         }
         
-        result = db.user_profiles.update_one(
-            {"user_id": user_id},
-            {"$set": profile_data, "$setOnInsert": {"created_at": datetime.now()}},
-            upsert=True
-        )
-        
+        try:
+            db.user_profiles.update_one(
+                {"user_id": user_id},
+                {"$set": profile_data, "$setOnInsert": {"created_at": datetime.now()}},
+                upsert=True
+            )
+        except DuplicateKeyError:
+            return jsonify({"success": False, "error": "Username already taken"}), 409
+
         # Get updated profile
         updated_profile = db.user_profiles.find_one({"user_id": user_id})
         if updated_profile and '_id' in updated_profile:

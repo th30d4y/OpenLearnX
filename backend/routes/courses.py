@@ -1,6 +1,7 @@
 from flask import Blueprint, jsonify, current_app, request
 from utils.database import get_database
 from bson import ObjectId
+from bson.errors import InvalidId
 from datetime import datetime
 from activity_logger import log_user_activity, resolve_user_identity
 import logging
@@ -11,11 +12,27 @@ bp = Blueprint('courses', __name__)
 # MongoDB connection
 db = get_database()
 
-def _find_course(course_id):
-    ids = [course_id]
-    if ObjectId.is_valid(course_id):
-        ids.append(ObjectId(course_id))
-    return db.courses.find_one({"$or": [{"id": course_id}, {"_id": {"$in": ids}}]})
+def _find_course(course_id, projection=None):
+    """Resolve a course by string ``_id``, ObjectId ``_id``, or legacy ``id``.
+
+    This is the single resolution order used by every route in this module,
+    matching ``GET /<course_id>``. ``projection`` is passed through to
+    ``find_one`` when given.
+    """
+    def _find(query):
+        if projection is not None:
+            return db.courses.find_one(query, projection)
+        return db.courses.find_one(query)
+
+    course = _find({"_id": course_id})
+    if not course:
+        try:
+            course = _find({"_id": ObjectId(course_id)})
+        except InvalidId:
+            course = None
+    if not course:
+        course = _find({"id": course_id})
+    return course
 
 
 def _course_lessons(course_id, course):
@@ -107,23 +124,8 @@ def list_courses():
 def get_course(course_id):
     """Get specific course details - DYNAMIC"""
     try:
-        # Try multiple ways to find the course
-        course = None
-        
-        # First try as string _id (new UUID format)
-        course = db.courses.find_one({"_id": course_id})
-        
-        # If not found, try as ObjectId (old format)
-        if not course:
-            try:
-                course = db.courses.find_one({"_id": ObjectId(course_id)})
-            except Exception:
-                pass
-        
-        # If still not found, try as 'id' field (legacy)
-        if not course:
-            course = db.courses.find_one({"id": course_id})
-        
+        course = _find_course(course_id)
+
         if not course:
             return jsonify({"error": "Course not found"}), 404
         
@@ -181,6 +183,7 @@ def get_lesson(course_id, lesson_id):
     """Get specific lesson content - DYNAMIC"""
     try:
         course = _find_course(course_id)
+
         if not course:
             return jsonify({"error": "Course not found"}), 404
         lessons = _course_lessons(course_id, course)
@@ -217,7 +220,6 @@ def mark_lesson_complete(course_id, lesson_id):
                 return jsonify({"success": False, "error": "Lesson not found in this course"}), 404
             lesson_id = matches[0]
             lesson_title = lessons[lesson_id].get("title", lesson_id)
-
             db.user_courses.update_one(
                 {"user_id": user_id, "course_id": course_id},
                 {
@@ -273,7 +275,7 @@ def log_course_activity(course_id):
         action = str(data.get("action") or "view").strip().lower()
         lesson_id = str(data.get("lesson_id") or "").strip()
 
-        course = db.courses.find_one({"id": course_id}, {"title": 1}) or {}
+        course = _find_course(course_id, {"title": 1}) or {}
         lesson_title = lesson_id
         if lesson_id:
             lesson = db.lessons.find_one({"id": lesson_id, "course_id": course_id}, {"title": 1}) or {}
@@ -329,12 +331,7 @@ def register_course(course_id):
         if not user_id:
             return jsonify({"success": False, "error": "Authentication required"}), 401
 
-        course = db.courses.find_one({"id": course_id}, {"title": 1})
-        if not course:
-            try:
-                course = db.courses.find_one({"_id": ObjectId(course_id)}, {"title": 1})
-            except Exception:
-                course = None
+        course = _find_course(course_id, {"title": 1})
         if not course:
             return jsonify({"success": False, "error": "Course not found"}), 404
         course_title = course.get("title") or course_id
