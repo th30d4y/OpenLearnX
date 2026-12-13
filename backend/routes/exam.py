@@ -337,6 +337,7 @@ def join_exam():
         return jsonify({
             "success": True,
             "message": f"Successfully joined exam: {exam['title']}",
+            "session_id": participant['session_id'],
             "exam_info": {
                 "title": exam['title'],
                 "duration_minutes": exam['duration_minutes'],
@@ -513,6 +514,13 @@ def submit_solution():
         if exam_end and datetime.now() > exam_end:
             return jsonify({"success": False, "error": "Exam time has ended"}), 409
 
+        # The submitter must prove they own this participant slot: the session_id
+        # issued by join-exam has to match the username being submitted for.
+        session_id = str(data.get('session_id') or '')
+        joined = next((p for p in exam.get('participants', []) if p.get('name') == username), None)
+        if not joined or not session_id or session_id != joined.get('session_id'):
+            return jsonify({"success": False, "error": "Invalid session for this participant"}), 403
+
         # Find the specific problem (support both old and new format)
         problem = None
         if exam.get('problems'):
@@ -562,8 +570,8 @@ def submit_solution():
             "language": language,
             "submission": code,
             "test_results": result['test_results'],
-            "joined_at": datetime.now(),
-            "session_id": str(uuid.uuid4())
+            "joined_at": joined.get('joined_at') or datetime.now(),
+            "session_id": joined.get('session_id')
         }
 
         exam_update_result = db.exams.update_one(
