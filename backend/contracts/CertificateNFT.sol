@@ -4,11 +4,9 @@ pragma solidity ^0.8.19;
 import "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import "@openzeppelin/contracts/token/ERC721/extensions/ERC721URIStorage.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
-import "@openzeppelin/contracts/utils/Counters.sol";
 
 contract CertificateNFT is ERC721, ERC721URIStorage, Ownable {
-    using Counters for Counters.Counter;
-    Counters.Counter private _tokenIds;
+    uint256 private _tokenIds;
     
     struct Certificate {
         string subject;
@@ -52,8 +50,7 @@ contract CertificateNFT is ERC721, ERC721URIStorage, Ownable {
         address to,
         string memory _tokenURI
     ) public onlyOwner returns (uint256) {
-        _tokenIds.increment();
-        uint256 newTokenId = _tokenIds.current();
+        uint256 newTokenId = ++_tokenIds;
         
         _mint(to, newTokenId);
         _setTokenURI(newTokenId, _tokenURI);
@@ -89,8 +86,7 @@ contract CertificateNFT is ERC721, ERC721URIStorage, Ownable {
         require(!_hasSubjectCertificate[to][subjectKey], "Certificate already issued for subject");
         _hasSubjectCertificate[to][subjectKey] = true;
 
-        _tokenIds.increment();
-        uint256 newTokenId = _tokenIds.current();
+        uint256 newTokenId = ++_tokenIds;
         
         _mint(to, newTokenId);
         _setTokenURI(newTokenId, _tokenURI);
@@ -137,7 +133,7 @@ contract CertificateNFT is ERC721, ERC721URIStorage, Ownable {
     }
     
     function totalSupply() public view returns (uint256) {
-        return _tokenIds.current();
+        return _tokenIds;
     }
     
     // Override required functions
