@@ -179,8 +179,8 @@ def submit_coding_test():
         
         # Store submission
         submission_id = store_submission(
-            session['coding_session_id'],
-            session['course_id'],
+            session.get('coding_session_id'),
+            session.get('course_id'),
             problem_id,
             code,
             test_result
@@ -226,6 +226,23 @@ def submit_coding_test():
         })
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+def store_submission(session_id, course_id, problem_id, code, test_result):
+    """Persist a coding test submission and return its id."""
+    submission_id = str(uuid.uuid4())
+    db.coding_submissions.insert_one({
+        "submission_id": submission_id,
+        "session_id": session_id,
+        "course_id": course_id,
+        "problem_id": problem_id,
+        "code": code,
+        "score": test_result.get("score", 0),
+        "passed": test_result.get("passed", 0),
+        "total": test_result.get("total", 0),
+        "feedback": test_result.get("feedback", []),
+        "submitted_at": datetime.now(),
+    })
+    return submission_id
 
 def execute_in_container(code, language, test_cases):
     """Backward-compatible wrapper around the hardened compiler service."""
