@@ -3,6 +3,7 @@ import re
 from pymongo.errors import DuplicateKeyError
 from flask import Blueprint, request, jsonify
 from datetime import datetime, timedelta, timezone
+from app_version import __version__ as APP_VERSION
 from utils.database import get_database
 import os
 from bson import ObjectId
@@ -1061,7 +1062,7 @@ def dashboard_root():
     """MongoDB-Only Dashboard API"""
     return jsonify({
         "message": "OpenLearnX MongoDB-Only Dashboard API",
-        "version": "4.1.0-fixed-auth",
+        "version": APP_VERSION,
         "features": [
             "🎯 ONLY Real MongoDB Data",
             "❌ NO Fake/Demo/Temp Data",

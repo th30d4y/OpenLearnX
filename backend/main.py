@@ -5,6 +5,7 @@ import uuid
 import random
 import string
 from datetime import datetime, timedelta
+from app_version import __version__ as APP_VERSION
 from utils.audit_queue import enqueue_audit
 from werkzeug.exceptions import BadRequest
 from flask import Flask, jsonify, request, make_response, g
@@ -785,7 +786,7 @@ def wallet_login():
 def health_root():
     return jsonify({
         "status": "OpenLearnX Professional Dashboard API",
-        "version": "5.0.0 - BLUEPRINT-BASED CERTIFICATE SYSTEM",
+        "version": APP_VERSION,
         "timestamp": datetime.now().isoformat(),
         "features": {
             "mongodb": service_status.get('mongodb', False),
@@ -849,7 +850,6 @@ def api_health():
         "collections": collections_count,
         "blueprints_registered": blueprints_registered,
         "blueprints_failed": blueprints_failed,
-        "version": "5.0.0-blueprint-based-certificates"
     }), 200 if status == "healthy" else 503
 
 # ===================================================================
@@ -890,7 +890,7 @@ def internal_error(e):
 # ===================================================================
 
 if __name__ == "__main__":
-    print("🚀 Starting OpenLearnX Professional Dashboard Backend v5.0.0")
+    print(f"🚀 Starting OpenLearnX Professional Dashboard Backend v{APP_VERSION}")
     print("📊 Features: Comprehensive Analytics, Real-time Data, Blueprint-based Certificate System")
     print(f"🌐 Web3 Provider: {app.config['WEB3_PROVIDER_URL']}")
     print(f"📄 Contract Address: {app.config['CONTRACT_ADDRESS']}")

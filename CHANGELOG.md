@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.2] - 2026-12-13
+
+Security and stability release. Full notes: [RELEASE_NOTES_v3.0.2.md](RELEASE_NOTES_v3.0.2.md).
+npm package, Docker image, GitHub release and backend API all report `3.0.2`.
+
+### Security
+- **MEDIUM - Non-Python static pre-screen bypass (GHSA-hhqx-vwf3-c8f5).** Obfuscated payloads
+  such as `require('child'+'_process')` or Java reflection passed the regex denylist. Source is
+  now canonicalised and dynamic-resolution primitives are rejected. Reported by baeseungwon1010.
+- Code execution requires an account or exam session and is rate limited.
+- Public leaderboard no longer exposes user IDs or wallet addresses.
+- Hardened wallet login (single-use nonces, EIP-191, HS256-only JWTs), per-endpoint rate limits,
+  certificate and exam data exposure fixes, CORS and proxy-header trust fixes, pinned GitHub
+  Actions and verified ML model pickles.
+
+### Changed
+- **Breaking (API):** leaderboard entries drop `user_id` and `wallet_address` and gain `public_id`.
+- **Breaking (API):** `POST /api/compiler/execute` rejects anonymous callers.
+- The backend reports one version (`backend/app_version.py`), matching `frontend/package.json`.
+
+### Added
+- Course catalog pagination, coding difficulty filter, quiz CSV export, server-enforced quiz
+  deadlines, certificate revocation and non-transferable certificate NFTs, MongoDB backup for
+  Compose, GHCR publishing.
+
+### Fixed
+- Coding submissions, exam scoring, certificate minting, dashboard stats and username handling,
+  frontend session handling, and several build and CI problems.
+
 ## [3.0.1] - 2026-11-22
 
 Security-hardening release. It removes insecure authentication fallbacks and
