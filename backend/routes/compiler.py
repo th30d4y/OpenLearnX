@@ -9,6 +9,7 @@ from services.real_compiler_service import real_compiler_service
 
 logger = logging.getLogger(__name__)
 
+from utils.rate_limit import rate_limit
 bp = Blueprint("compiler", __name__)
 
 mongo_uri = os.getenv("MONGODB_URI", "mongodb://localhost:27017/")
@@ -52,6 +53,7 @@ def _log_security(event_type, action, severity="info", status_code=200, metadata
 
 
 @bp.route("/execute", methods=["POST", "OPTIONS"])
+@rate_limit(20, 60, "compiler-execute")
 def execute_code():
     if request.method == "OPTIONS":
         return _json_response({"status": "ok"}, 200)
