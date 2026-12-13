@@ -12,12 +12,24 @@ mongo_uri = os.getenv('MONGODB_URI', 'mongodb://localhost:27017/')
 client = MongoClient(mongo_uri)
 db = client.openlearnx
 
+def _page_args(default=100, maximum=500):
+    """Read ?limit= and ?skip= with sane bounds."""
+    try:
+        limit = min(max(int(request.args.get("limit", default)), 1), maximum)
+        skip = max(int(request.args.get("skip", 0)), 0)
+    except ValueError:
+        limit, skip = default, 0
+    return limit, skip
+
+
 @bp.route("/", methods=["GET"])
 @bp.route("", methods=["GET"])
 def list_courses():
     """Get all courses - DYNAMIC from database"""
     try:
-        courses = list(db.courses.find({}))
+        limit, skip = _page_args()
+        total_courses = db.courses.count_documents({})
+        courses = list(db.courses.find({}).skip(skip).limit(limit))
         
         course_list = []
         for course in courses:
@@ -44,7 +56,9 @@ def list_courses():
             }
             course_list.append(course_data)
         
-        return jsonify(course_list)
+        response = jsonify(course_list)
+        response.headers["X-Total-Count"] = str(total_courses)
+        return response
     except Exception as e:
         print(f"Error in list_courses: {e}")
         return jsonify({"error": "Failed to fetch courses"}), 500
