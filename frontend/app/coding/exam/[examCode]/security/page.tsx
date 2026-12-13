@@ -210,19 +210,29 @@ export default function SecurityCheckPage() {
     document.addEventListener('keydown', handleKeyDown)
 
     // Detect if dev tools are open
+    // Window-size heuristics misfire for docked side panels, browser zoom and
+    // OS toolbars, so: ignore zoom changes, require the gap to persist across
+    // several consecutive checks, and only warn (never block).
     let devtools = { open: false, orientation: null }
     const threshold = 160
+    const baseRatio = window.devicePixelRatio || 1
+    let consecutiveHits = 0
 
     const intervalId = setInterval(() => {
-      if (
-        window.outerHeight - window.innerHeight > threshold ||
-        window.outerWidth - window.innerWidth > threshold
-      ) {
+      const zoomed = Math.abs((window.devicePixelRatio || 1) - baseRatio) > 0.01
+      const gapDetected =
+        !zoomed &&
+        (window.outerHeight - window.innerHeight > threshold ||
+          window.outerWidth - window.innerWidth > threshold)
+
+      consecutiveHits = gapDetected ? consecutiveHits + 1 : 0
+
+      if (consecutiveHits >= 4) {
         if (!devtools.open) {
           devtools.open = true
-          setWarningMessage('⚠️ Developer tools detected. Please close them.')
+          setWarningMessage('⚠️ Possible developer tools detected. Close any docked panels if this is a mistake.')
         }
-      } else {
+      } else if (consecutiveHits === 0) {
         devtools.open = false
       }
     }, 500)
