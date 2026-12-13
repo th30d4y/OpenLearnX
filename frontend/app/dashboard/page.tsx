@@ -100,6 +100,13 @@ export default function DashboardPage() {
     }
     
     fetchRealStats()
+    let current = true
+    api.get("/api/dashboard/social-links")
+      .then(({ data }) => {
+        if (current) setSocialData({ github: "", linkedin: "", twitter: "", ...data.social_links })
+      })
+      .catch(() => { if (current) toast.error("Failed to load social links") })
+    return () => { current = false }
   }, [isLoadingAuth, user, router])
 
   const fetchRealStats = async () => {
@@ -334,8 +341,9 @@ export default function DashboardPage() {
 
   const handleSocialUpdate = async () => {
     try {
-      // Here you would call your API to update social links
-      // await updateSocialLinks(socialData)
+      const { data } = await api.put("/api/dashboard/social-links", socialData)
+      setSocialData(data.social_links)
+      setIsEditingSocial(false)
       toast.success("Social links updated successfully")
     } catch (error) {
       console.error("Failed to update social links:", error)
