@@ -57,6 +57,18 @@ export default function QuizPlayPage() {
       const data = await response.json()
       if (data.success) {
         if (data.quiz_completed) {
+          // Restore the saved totals so a reload shows the real results
+          if (data.final_stats) {
+            const total = data.final_stats.total_questions || 0
+            setSessionStats(prev => ({
+              ...prev,
+              current_difficulty: data.final_stats.final_difficulty || prev.current_difficulty || 'easy',
+              total_questions: total,
+              correct_answers: data.final_stats.correct_answers || 0,
+              score: data.final_stats.score || 0,
+              accuracy: total ? Math.round(((data.final_stats.correct_answers || 0) / total) * 1000) / 10 : 0,
+            }))
+          }
           setQuizCompleted(true)
           setCurrentQuestion(null)
         } else {
