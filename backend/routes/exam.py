@@ -471,6 +471,13 @@ def submit_solution():
 
         print(f"✅ Found exam: {exam['title']}")
 
+        # Only accept submissions while the exam is running
+        if exam.get('status') != 'active':
+            return jsonify({"success": False, "error": "Exam is not active"}), 409
+        exam_end = exam.get('end_time')
+        if exam_end and datetime.now() > exam_end:
+            return jsonify({"success": False, "error": "Exam time has ended"}), 409
+
         # Find the specific problem (support both old and new format)
         problem = None
         if exam.get('problems'):
