@@ -24,6 +24,29 @@ def _page_args(default=100, maximum=500):
     return limit, skip
 
 
+def _find_course(course_id, projection=None):
+    """Resolve a course by string ``_id``, ObjectId ``_id``, or legacy ``id``.
+
+    This is the single resolution order used by every route in this module,
+    matching ``GET /<course_id>``. ``projection`` is passed through to
+    ``find_one`` when given.
+    """
+    def _find(query):
+        if projection is not None:
+            return db.courses.find_one(query, projection)
+        return db.courses.find_one(query)
+
+    course = _find({"_id": course_id})
+    if not course:
+        try:
+            course = _find({"_id": ObjectId(course_id)})
+        except Exception:
+            course = None
+    if not course:
+        course = _find({"id": course_id})
+    return course
+
+
 @bp.route("/", methods=["GET"])
 @bp.route("", methods=["GET"])
 def list_courses():
@@ -69,23 +92,8 @@ def list_courses():
 def get_course(course_id):
     """Get specific course details - DYNAMIC"""
     try:
-        # Try multiple ways to find the course
-        course = None
-        
-        # First try as string _id (new UUID format)
-        course = db.courses.find_one({"_id": course_id})
-        
-        # If not found, try as ObjectId (old format)
-        if not course:
-            try:
-                course = db.courses.find_one({"_id": ObjectId(course_id)})
-            except Exception:
-                pass
-        
-        # If still not found, try as 'id' field (legacy)
-        if not course:
-            course = db.courses.find_one({"id": course_id})
-        
+        course = _find_course(course_id)
+
         if not course:
             return jsonify({"error": "Course not found"}), 404
         
@@ -107,12 +115,7 @@ def get_course_modules(course_id):
     try:
         modules = list(db.modules.find({"course_id": course_id}).sort("order", 1))
         if not modules:
-            course = db.courses.find_one({"id": course_id})
-            if not course:
-                try:
-                    course = db.courses.find_one({"_id": ObjectId(course_id)})
-                except Exception:
-                    course = None
+            course = _find_course(course_id)
             if course:
                 embedded = course.get("modules", [])
                 for module in embedded:
@@ -147,17 +150,8 @@ def get_public_module_lessons(module_id):
 def get_lesson(course_id, lesson_id):
     """Get specific lesson content - DYNAMIC"""
     try:
-        # Find course with either format
-        course = None
-        course = db.courses.find_one({"_id": course_id})
-        if not course:
-            try:
-                course = db.courses.find_one({"_id": ObjectId(course_id)})
-            except Exception:
-                pass
-        if not course:
-            course = db.courses.find_one({"id": course_id})
-        
+        course = _find_course(course_id)
+
         if not course:
             return jsonify({"error": "Course not found"}), 404
         
@@ -189,15 +183,7 @@ def mark_lesson_complete(course_id, lesson_id):
             return jsonify({"success": False, "error": "Authentication required"}), 401
 
         if user_id:
-            # Find course with new or old format
-            course = db.courses.find_one({"_id": course_id}, {"title": 1})
-            if not course:
-                try:
-                    course = db.courses.find_one({"_id": ObjectId(course_id)}, {"title": 1})
-                except Exception:
-                    pass
-            if not course:
-                course = db.courses.find_one({"id": course_id}, {"title": 1})
+            course = _find_course(course_id, {"title": 1})
             
             course = course or {}
             
@@ -277,7 +263,7 @@ def log_course_activity(course_id):
         action = str(data.get("action") or "view").strip().lower()
         lesson_id = str(data.get("lesson_id") or "").strip()
 
-        course = db.courses.find_one({"id": course_id}, {"title": 1}) or {}
+        course = _find_course(course_id, {"title": 1}) or {}
         lesson_title = lesson_id
         if lesson_id:
             lesson = db.lessons.find_one({"id": lesson_id, "course_id": course_id}, {"title": 1}) or {}
@@ -333,12 +319,7 @@ def register_course(course_id):
         if not user_id:
             return jsonify({"success": False, "error": "Authentication required"}), 401
 
-        course = db.courses.find_one({"id": course_id}, {"title": 1})
-        if not course:
-            try:
-                course = db.courses.find_one({"_id": ObjectId(course_id)}, {"title": 1})
-            except Exception:
-                course = None
+        course = _find_course(course_id, {"title": 1})
         if not course:
             return jsonify({"success": False, "error": "Course not found"}), 404
         course_title = course.get("title") or course_id
@@ -400,7 +381,7 @@ def get_course_progress(course_id):
         completed = record.get("lessons_completed", [])
 
         total_lessons = 0
-        course = db.courses.find_one({"id": course_id}) or db.courses.find_one({"_id": course_id})
+        course = _find_course(course_id)
         if course:
             total_lessons = sum(len(m.get("lessons", [])) for m in course.get("modules", []))
         if not total_lessons:
