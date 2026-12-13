@@ -21,8 +21,12 @@ export function getToken(): string | null {
     }
     const legacyToken = window.localStorage.getItem(LEGACY_TOKEN_KEY)
     if (legacyToken) {
-      window.localStorage.setItem(TOKEN_KEY, legacyToken)
-      window.localStorage.removeItem(LEGACY_TOKEN_KEY)
+      try {
+        window.localStorage.setItem(TOKEN_KEY, legacyToken)
+        window.localStorage.removeItem(LEGACY_TOKEN_KEY)
+      } catch {
+        // Migration is best-effort; keep using the legacy token.
+      }
       return legacyToken
     }
     return null
@@ -82,9 +86,14 @@ const AUTH_ENDPOINT = /\/api\/auth\/(login|register|verify|wallet-login|nonce)/
 
 let redirectingToLogin = false
 
-function handleUnauthorized(url: string, sentToken: boolean): void {
+function handleUnauthorized(url: string, failedToken: string | null): void {
   // Only treat it as an expired session if we actually sent a token.
-  if (!sentToken || AUTH_ENDPOINT.test(url)) {
+  if (!failedToken || AUTH_ENDPOINT.test(url)) {
+    return
+  }
+  // Ignore a stale 401: another tab may have signed in since this request.
+  const currentToken = getToken()
+  if (currentToken && currentToken !== failedToken) {
     return
   }
   clearSession()
@@ -125,7 +134,12 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401 && typeof window !== "undefined") {
-      handleUnauthorized(String(error.config?.url ?? ""), Boolean(error.config?.headers?.Authorization))
+      const authHeader = error.config?.headers?.Authorization
+      const failedToken =
+        typeof authHeader === "string" && authHeader.startsWith("Bearer ")
+          ? authHeader.slice("Bearer ".length)
+          : null
+      handleUnauthorized(String(error.config?.url ?? ""), failedToken)
     }
     if (error.response?.status === 429 && typeof window !== "undefined") {
       const retryAfter = String(error.response.headers?.["retry-after"] ?? "")

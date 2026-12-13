@@ -6,7 +6,7 @@ import { useEffect, useState } from "react"
 import { useRouter, useParams } from "next/navigation"
 import { Loader2, Play, Clock, BookOpen, ChevronDown, ChevronRight, User, Users, CheckCircle } from "lucide-react"
 import { toast } from "react-hot-toast"
-import api, { getToken } from "@/lib/api"
+import api from "@/lib/api"
 import { useAuth } from "@/context/auth-context"
 import { CertificateModal } from "@/components/certificate-modal"
 import { Button } from "@/components/ui/button"
@@ -76,16 +76,8 @@ export default function CoursePage() {
     overrideCourseId?: string,
   ) => {
     try {
-      const token = getToken()
       const targetCourseId = overrideCourseId || courseId
-      await fetch(`${API_BASE}/api/courses/${encodeURIComponent(targetCourseId)}/activity`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ action, lesson_id: lessonId }),
-      })
+      await api.post(`/api/courses/${encodeURIComponent(targetCourseId)}/activity`, { action, lesson_id: lessonId })
     } catch {
       // Activity logging should not block course UX.
     }
@@ -104,15 +96,7 @@ export default function CoursePage() {
 
   const fetchRegistrationStatus = async (targetId: string) => {
     try {
-      const token = getToken()
-      const resp = await fetch(`${API_BASE}/api/courses/${encodeURIComponent(targetId)}/registration`, {
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-      })
-      if (!resp.ok) return
-      const data = await resp.json()
+      const { data } = await api.get(`/api/courses/${encodeURIComponent(targetId)}/registration`)
       if (data?.success) setIsRegistered(Boolean(data.registered))
     } catch {
       // Ignore registration fetch errors.
@@ -224,21 +208,11 @@ export default function CoursePage() {
     if (!resolvedCourseId) return
     setIsRegistering(true)
     try {
-      const token = getToken()
-      const resp = await fetch(`${API_BASE}/api/courses/${resolvedCourseId}/register`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-      })
-      if (!resp.ok) {
-        const err = await resp.json().catch(() => ({ error: "Registration failed" }))
-        toast.error(err.error || "Registration failed")
-        return
-      }
+      await api.post(`/api/courses/${resolvedCourseId}/register`)
       setIsRegistered(true)
       toast.success("Registered for this course")
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || err.message || "Registration failed")
     } finally {
       setIsRegistering(false)
     }
@@ -279,15 +253,8 @@ export default function CoursePage() {
 
   const markComplete = async () => {
     try {
-      const token = getToken()
       if (selectedLessonId) {
-        await fetch(`${API_BASE}/api/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(selectedLessonId)}/complete`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-        })
+        await api.post(`/api/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(selectedLessonId)}/complete`)
       }
     } catch {
       // Keep UX smooth even if completion log write fails.
