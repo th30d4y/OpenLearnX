@@ -136,6 +136,9 @@ See [QUICK_START.md](./QUICK_START.md) for the full walkthrough and troubleshoot
 
 OpenLearnX is published as an official multi-service container image on GitHub Container Registry (`linux/amd64`, running Next.js standalone, Flask/Gunicorn, and Nginx as non-root `appuser` on port `8080`).
 
+
+For scheduled MongoDB backups, see the [backup guide](docs/mongodb-backups.md).
+
 ### Pull from GHCR
 
 ```bash
