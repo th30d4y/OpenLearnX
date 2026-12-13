@@ -49,11 +49,15 @@ export default function QuizHostPanel() {
   const [showAIGenerate, setShowAIGenerate] = useState(false)
   const [codeCopied, setCodeCopied] = useState(false)
 
-  const copyCode = () => {
+  const copyCode = async () => {
     if (!currentRoom) return
-    navigator.clipboard.writeText(currentRoom.room_code)
-    setCodeCopied(true)
-    setTimeout(() => setCodeCopied(false), 2000)
+    try {
+      await navigator.clipboard.writeText(currentRoom.room_code)
+      setCodeCopied(true)
+      setTimeout(() => setCodeCopied(false), 2000)
+    } catch {
+      alert(`Could not copy automatically. Room code: ${currentRoom.room_code}`)
+    }
   }
 
   const [roomForm, setRoomForm] = useState({
