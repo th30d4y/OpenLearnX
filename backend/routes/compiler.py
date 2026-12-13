@@ -1,9 +1,8 @@
 from datetime import datetime
 import logging
-import os
 
 from flask import Blueprint, jsonify, request
-from pymongo import MongoClient
+from utils.database import get_database
 
 from services.real_compiler_service import real_compiler_service
 
@@ -12,9 +11,7 @@ logger = logging.getLogger(__name__)
 from utils.rate_limit import rate_limit
 bp = Blueprint("compiler", __name__)
 
-mongo_uri = os.getenv("MONGODB_URI", "mongodb://localhost:27017/")
-client = MongoClient(mongo_uri)
-db = client.openlearnx
+db = get_database()
 
 
 def _json_response(payload, status=200):

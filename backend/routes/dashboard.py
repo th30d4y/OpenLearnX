@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from datetime import datetime, timedelta, timezone
-from pymongo import MongoClient
+from utils.database import get_database
 import os
 from bson import ObjectId
 import logging
@@ -11,9 +11,7 @@ bp = Blueprint('dashboard', __name__)
 logger = logging.getLogger(__name__)
 
 # MongoDB connection
-mongo_uri = os.getenv('MONGODB_URI', 'mongodb://localhost:27017/')
-client = MongoClient(mongo_uri)
-db = client.openlearnx
+db = get_database()
 
 def verify_wallet_authentication():
     """Verify authentication via JWT only. Fails closed — no unauthenticated header fallback.

@@ -1,13 +1,10 @@
 from flask import Blueprint, jsonify
-from pymongo import MongoClient
+from utils.database import get_database
 from bson import ObjectId
-import os
 
 bp = Blueprint("modules_public", __name__)
 
-mongo_uri = os.getenv("MONGODB_URI", "mongodb://localhost:27017/")
-client = MongoClient(mongo_uri)
-db = client.openlearnx
+db = get_database()
 
 
 @bp.route("/<module_id>/lessons", methods=["GET"])

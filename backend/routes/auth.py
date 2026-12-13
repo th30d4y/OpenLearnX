@@ -1,7 +1,7 @@
 import re
 from flask import Blueprint, request, jsonify
 from datetime import datetime, timedelta
-from pymongo import MongoClient
+from utils.database import get_database
 import os
 import uuid
 import jwt
@@ -19,9 +19,7 @@ bp = Blueprint('auth', __name__)
 logger = logging.getLogger(__name__)
 
 # MongoDB connection
-mongo_uri = os.getenv('MONGODB_URI', 'mongodb://localhost:27017/')
-client = MongoClient(mongo_uri)
-db = client.openlearnx
+db = get_database()
 
 # JWT secret - must be set via environment variable
 JWT_SECRET = os.getenv('JWT_SECRET_KEY') or os.getenv('JWT_SECRET')

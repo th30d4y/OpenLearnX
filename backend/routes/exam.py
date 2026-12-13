@@ -8,7 +8,7 @@ import hmac
 from functools import wraps
 import string
 from datetime import datetime, timedelta
-from pymongo import MongoClient
+from utils.database import get_database
 import os
 from activity_logger import log_user_activity, resolve_user_identity
 import logging
@@ -18,9 +18,7 @@ _log = logging.getLogger(__name__)
 bp = Blueprint('exam', __name__)
 
 # MongoDB connection
-mongo_uri = os.getenv('MONGODB_URI', 'mongodb://localhost:27017/')
-client = MongoClient(mongo_uri)
-db = client.openlearnx
+db = get_database()
 
 def get_db():
     """Get database connection"""

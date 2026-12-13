@@ -9,7 +9,7 @@ from flask import Flask, jsonify, request, make_response, g
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager, jwt_required, get_jwt_identity, create_access_token
 from dotenv import load_dotenv
-from pymongo import MongoClient
+from utils.database import get_database
 from bson import ObjectId
 import hashlib
 import time
@@ -623,7 +623,6 @@ def initialize_services():
         mongo_service = MongoService(app.config['MONGODB_URI'])
         app.config['MONGO_SERVICE'] = mongo_service
         services_initialized['mongodb'] = True
-        logger.info(f"✅ MongoService initialized with URI: {app.config['MONGODB_URI']}")
     except Exception as e:
         services_initialized['mongodb'] = False
         logger.error(f"❌ Failed MongoService init: {e}")
@@ -702,20 +701,10 @@ def register_blueprints():
 blueprints_registered, blueprints_failed = register_blueprints()
 
 # ✅ FIXED: Database connection with proper None handling
-_mongo_client = None
-
-
 def get_db():
-    """Get MongoDB database connection"""
-    global _mongo_client
+    """Get the shared MongoDB database."""
     try:
-        # MongoClient is thread-safe and pools connections; create it once.
-        if _mongo_client is None:
-            _mongo_client = MongoClient(app.config['MONGODB_URI'])
-        db = _mongo_client.openlearnx
-        # Test the connection
-        db.command('ismaster')
-        return db
+        return get_database(app.config["MONGODB_URI"])
     except Exception as e:
         logger.error(f"Database connection failed: {e}")
         return None
@@ -951,7 +940,6 @@ def internal_error(e):
 if __name__ == "__main__":
     print("🚀 Starting OpenLearnX Professional Dashboard Backend v5.0.0")
     print("📊 Features: Comprehensive Analytics, Real-time Data, Blueprint-based Certificate System")
-    print(f"🔗 MongoDB URI: {app.config['MONGODB_URI']}")
     print(f"🌐 Web3 Provider: {app.config['WEB3_PROVIDER_URL']}")
     print(f"📄 Contract Address: {app.config['CONTRACT_ADDRESS']}")
     print(f"🔐 JWT Expiration: {os.getenv('JWT_EXPIRATION_HOURS', 168)} hours")
