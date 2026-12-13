@@ -1,5 +1,5 @@
 'use client'
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { Play, Download, Upload, Settings, Clock, MemoryStick, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -16,6 +16,11 @@ interface ExecutionResult {
   exit_code: number
   language: string
   timestamp: string
+}
+
+interface HistoryEntry {
+  code: string
+  result: ExecutionResult
 }
 
 interface Language {
@@ -37,25 +42,48 @@ const languageTemplates: Record<string, string> = {
 }
 
 export default function RealCompilerInterface() {
-  const [code, setCode] = useState('')
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [draftsLoaded, setDraftsLoaded] = useState(false)
+  const outputRef = useRef<HTMLDivElement>(null)
   const [input, setInput] = useState('')
   const [output, setOutput] = useState('')
   const [selectedLanguage, setSelectedLanguage] = useState('python')
   const [languages, setLanguages] = useState<Language[]>([])
   const [isExecuting, setIsExecuting] = useState(false)
   const [executionResult, setExecutionResult] = useState<ExecutionResult | null>(null)
-  const [executionHistory, setExecutionHistory] = useState<ExecutionResult[]>([])
+  const [executionHistory, setExecutionHistory] = useState<HistoryEntry[]>([])
 
   useEffect(() => { fetchSupportedLanguages() }, [])
 
+  const code = drafts[selectedLanguage] ?? languageTemplates[selectedLanguage] ?? ''
+  const setCode = (value: string) => setDrafts(previous => ({ ...previous, [selectedLanguage]: value }))
+
   useEffect(() => {
-    const template = languageTemplates[selectedLanguage]
-    if (!selectedLanguage || !template) return
-    // Swap in the new template when the editor is empty or still holds an
-    // untouched template for another language; never overwrite user edits.
-    const untouched = !code.trim() || Object.values(languageTemplates).includes(code)
-    if (untouched) setCode(template)
-  }, [selectedLanguage])
+    try {
+      const stored: unknown = JSON.parse(localStorage.getItem('openlearnx:compiler-drafts') ?? '{}')
+      if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+        setDrafts(Object.fromEntries(Object.entries(stored).filter(([, value]) => typeof value === 'string')))
+      }
+    } catch {
+      // A blocked or corrupt storage entry should not prevent editing.
+    } finally {
+      setDraftsLoaded(true)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!draftsLoaded) return
+    try {
+      localStorage.setItem('openlearnx:compiler-drafts', JSON.stringify(drafts))
+    } catch {
+      // Drafts remain usable in memory when storage is unavailable.
+    }
+  }, [drafts, draftsLoaded])
+
+  useEffect(() => {
+    const panel = outputRef.current
+    if (panel) panel.scrollTop = panel.scrollHeight
+  }, [output])
 
   const fetchSupportedLanguages = async () => {
     try {
@@ -68,7 +96,8 @@ export default function RealCompilerInterface() {
   }
 
   const executeCode = async () => {
-    if (!code.trim()) { alert('Please write some code first!'); return }
+    if (isExecuting) return
+    if (!code.trim()) { setOutput('Write some code before running.'); return }
     setIsExecuting(true)
     setOutput('')
     setExecutionResult(null)
@@ -79,10 +108,12 @@ export default function RealCompilerInterface() {
         body: JSON.stringify({ code, language: selectedLanguage, input }),
       })
       const result = await response.json()
+      if (result.execution_id) {
+        setExecutionHistory(prev => [{ code, result }, ...prev.slice(0, 9)])
+      }
       if (result.success) {
         setOutput(result.output || result.error || 'No output')
         setExecutionResult(result)
-        setExecutionHistory(prev => [result, ...prev.slice(0, 9)])
       } else {
         setOutput(`Error: ${result.error}`)
       }
@@ -101,6 +132,9 @@ export default function RealCompilerInterface() {
         body: JSON.stringify({ language: selectedLanguage }),
       })
       const result = await response.json()
+      if (result.execution_id) {
+        setExecutionHistory(prev => [{ code, result }, ...prev.slice(0, 9)])
+      }
       if (result.success) { setOutput(result.output); alert('Compiler test successful!') }
       else setOutput(`Test failed: ${result.error}`)
     } catch (error) {
@@ -189,6 +223,12 @@ export default function RealCompilerInterface() {
                 value={code}
                 onChange={e => setCode(e.target.value)}
                 placeholder="Write your code here…"
+                onKeyDown={event => {
+                  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.repeat) {
+                    event.preventDefault()
+                    void executeCode()
+                  }
+                }}
                 spellCheck={false}
                 rows={18}
                 className="w-full rounded-lg border border-border bg-zinc-950 dark:bg-zinc-950 text-emerald-400 font-mono text-sm p-4 resize-none focus:outline-none focus:ring-2 focus:ring-ring"
@@ -241,7 +281,7 @@ export default function RealCompilerInterface() {
                   </div>
                 )}
               </div>
-              <div className="rounded-lg bg-zinc-950 p-4 min-h-[22rem] overflow-y-auto">
+              <div ref={outputRef} className="rounded-lg bg-zinc-950 p-4 min-h-[22rem] max-h-[32rem] overflow-y-auto">
                 <pre className="text-emerald-400 font-mono text-sm whitespace-pre-wrap">
                   {output || 'No output yet. Run your code to see results here.'}
                 </pre>
@@ -252,14 +292,20 @@ export default function RealCompilerInterface() {
               <div className="rounded-xl border border-border bg-card p-5 space-y-3">
                 <Label className="font-semibold text-card-foreground">Execution History</Label>
                 <div className="space-y-1.5 max-h-44 overflow-y-auto">
-                  {executionHistory.map(result => (
+                  {executionHistory.map(({ code: previousCode, result }) => (
                     <button
                       key={result.execution_id}
                       className="w-full flex items-center justify-between p-2.5 rounded-lg border border-border bg-muted/30 hover:bg-muted/60 text-sm text-left"
-                      onClick={() => { setOutput(result.output || result.error); setExecutionResult(result) }}
+                      onClick={() => {
+                        setSelectedLanguage(result.language)
+                        setCode(previousCode)
+                        setOutput(result.output || result.error)
+                        setExecutionResult(result)
+                      }}
                     >
                       <div>
                         <span className="font-medium text-foreground capitalize">{result.language}</span>
+                          <span className="text-xs text-muted-foreground">{result.success ? "Succeeded" : "Failed"}</span>
                         <span className="text-muted-foreground ml-2 text-xs">{new Date(result.timestamp).toLocaleTimeString()}</span>
                       </div>
                       <div className="flex items-center gap-2">
