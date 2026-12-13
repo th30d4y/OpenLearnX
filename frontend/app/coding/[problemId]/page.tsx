@@ -1,6 +1,6 @@
 'use client'
 import { backendBaseUrl } from '@/lib/backend-url'
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { Play, Clock, CheckCircle, XCircle, ArrowLeft } from 'lucide-react'
 
@@ -26,6 +26,7 @@ interface Problem {
 }
 
 export default function ProblemPage() {
+  const codingSessionStarted = useRef(false)
   const params = useParams()
   const router = useRouter()
   const problemId = params.problemId as string
@@ -137,6 +138,20 @@ export default function ProblemPage() {
     }
   }
 
+  // The backend only accepts /execute and /submit-test inside a secure coding session
+  // (cookie-based), so make sure one exists before calling them.
+  const ensureCodingSession = async (): Promise<boolean> => {
+    if (codingSessionStarted.current) return true
+    const response = await fetch(`${API_BASE}/api/coding/start-session`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    })
+    codingSessionStarted.current = response.ok
+    return response.ok
+  }
+
   const runCode = async () => {
     if (!problem || !code.trim()) return
 
@@ -145,8 +160,13 @@ export default function ProblemPage() {
     setTestResults([])
 
     try {
+      if (!(await ensureCodingSession())) {
+        setOutput('Error: could not start a coding session. Please reload and try again.')
+        return
+      }
       const response = await fetch(`${API_BASE}/api/coding/execute`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           code,
@@ -162,7 +182,7 @@ export default function ProblemPage() {
         setOutput(result.output || 'Code executed successfully')
         setTestResults(result.test_results || [])
       } else {
-        setOutput(`Error: ${result.error}`)
+        setOutput(`Error: ${result.error || result.output || 'Execution failed'}`)
       }
     } catch (error) {
       setOutput(`Execution failed: ${(error as Error).message}`)
@@ -177,11 +197,17 @@ export default function ProblemPage() {
     setIsSubmitting(true)
 
     try {
-      const response = await fetch(`${API_BASE}/api/coding/submit`, {
+      if (!(await ensureCodingSession())) {
+        alert('Could not start a coding session. Please reload and try again.')
+        return
+      }
+      const response = await fetch(`${API_BASE}/api/coding/submit-test`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           code,
+          language: 'python',
           problem_id: problem.id
         })
       })
