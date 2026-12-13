@@ -161,10 +161,10 @@ class RealCompilerService:
                 "cpu_limit": 0.6,
             },
             "typescript": {
-                "image": "node:20-alpine",
+                "image": "node:24-alpine",
                 "file_name": "code.ts",
-                "compile_command": "npm install -g typescript && tsc /workspace/code.ts --outDir /workspace",
-                "run_command": "node /workspace/code.js",
+                "compile_command": None,
+                "run_command": "node /workspace/code.ts",
                 "timeout": 10,
                 "memory_limit": "256m",
                 "cpu_limit": 0.5,
