@@ -1,7 +1,6 @@
 from flask import Blueprint, jsonify, current_app, request
-from pymongo import MongoClient
+from utils.database import get_database
 from bson import ObjectId
-import os
 from datetime import datetime
 from activity_logger import log_user_activity, resolve_user_identity
 import logging
@@ -10,9 +9,7 @@ _log = logging.getLogger(__name__)
 bp = Blueprint('courses', __name__)
 
 # MongoDB connection
-mongo_uri = os.getenv('MONGODB_URI', 'mongodb://localhost:27017/')
-client = MongoClient(mongo_uri)
-db = client.openlearnx
+db = get_database()
 
 def _find_course(course_id):
     ids = [course_id]

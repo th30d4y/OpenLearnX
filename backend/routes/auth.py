@@ -1,7 +1,7 @@
 import re
 from flask import Blueprint, request, jsonify, current_app
 from datetime import datetime, timedelta
-from pymongo import MongoClient
+from utils.database import get_database
 import os
 import uuid
 import jwt
@@ -19,9 +19,7 @@ bp = Blueprint('auth', __name__)
 logger = logging.getLogger(__name__)
 
 # MongoDB connection
-mongo_uri = os.getenv('MONGODB_URI', 'mongodb://localhost:27017/')
-client = MongoClient(mongo_uri)
-db = client.openlearnx
+db = get_database()
 
 def get_jwt_secret():
     """Use the same signing key as the rest of the Flask application."""
