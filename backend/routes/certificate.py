@@ -172,44 +172,35 @@ def isolated_database_test(db):
         return False
 
 def encrypt_wallet_id(wallet_id):
-    """Encrypt wallet ID using AES-256"""
+    """Encrypt wallet ID with AES-256-CBC using the configured AES_ENCRYPTION_KEY.
+
+    Raises RuntimeError when the key is missing or invalid, so a certificate is
+    never stored with ciphertext that can't be decrypted later.
+    """
+    if not wallet_id:
+        return None
+
+    import base64
+    from Crypto.Cipher import AES
+    from Crypto.Util.Padding import pad
+
+    key = os.getenv('AES_ENCRYPTION_KEY')
+    if not key:
+        raise RuntimeError("AES_ENCRYPTION_KEY is not configured")
     try:
-        if not wallet_id:
-            return None
-        
-        # Simple encryption for demo - in production use proper encryption
-        from Crypto.Cipher import AES
-        from Crypto.Random import get_random_bytes
-        from Crypto.Util.Padding import pad
-        import base64
-        
-        # Generate or get encryption key
-        key = os.getenv('AES_ENCRYPTION_KEY')
-        if not key:
-            key = base64.b64encode(get_random_bytes(32)).decode('utf-8')
-        
         key_bytes = base64.b64decode(key)
-        cipher = AES.new(key_bytes, AES.MODE_CBC)
-        
-        # Pad and encrypt
-        padded_data = pad(str(wallet_id).encode('utf-8'), AES.block_size)
-        encrypted_bytes = cipher.encrypt(padded_data)
-        
-        # Return encrypted data
-        return {
-            "iv": base64.b64encode(cipher.iv).decode('utf-8'),
-            "encrypted": base64.b64encode(encrypted_bytes).decode('utf-8'),
-            "algorithm": "AES-256-CBC"
-        }
-        
-    except Exception as e:
-        print(f"❌ Encryption failed: {e}")
-        # Return fallback encryption structure
-        return {
-            "iv": "fallback_iv_" + secrets.token_hex(8),
-            "encrypted": "fallback_encrypted_" + secrets.token_hex(8),
-            "algorithm": "AES-256-CBC"
-        }
+    except Exception as exc:
+        raise RuntimeError("AES_ENCRYPTION_KEY must be base64-encoded") from exc
+    if len(key_bytes) != 32:
+        raise RuntimeError("AES_ENCRYPTION_KEY must decode to 32 bytes")
+
+    cipher = AES.new(key_bytes, AES.MODE_CBC)
+    encrypted_bytes = cipher.encrypt(pad(str(wallet_id).encode('utf-8'), AES.block_size))
+    return {
+        "iv": base64.b64encode(cipher.iv).decode('utf-8'),
+        "encrypted": base64.b64encode(encrypted_bytes).decode('utf-8'),
+        "algorithm": "AES-256-CBC"
+    }
 
 @bp.route('/test-db', methods=['GET'])
 def test_database():
@@ -419,7 +410,11 @@ def mint_certificate():
         print(f"   👨‍🏫 INSTRUCTOR: '{instructor_name}'")
         
         # Encrypt wallet ID
-        encrypted_wallet = encrypt_wallet_id(wallet_id)
+        try:
+            encrypted_wallet = encrypt_wallet_id(wallet_id)
+        except RuntimeError as enc_err:
+            logger.error(f"Wallet encryption unavailable: {enc_err}")
+            return jsonify({"error": "Certificate service is not configured for wallet encryption"}), 503
         
         # ✅ FIXED: CREATE NEW CERTIFICATE DOCUMENT WITH PROPER NAME FIELDS
         certificate_document = {
