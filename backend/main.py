@@ -267,7 +267,7 @@ CORS(app, resources={r"/api/*": {
         "X-Host-Token",
         "X-Firebase-Token"
     ],
-    "expose_headers": ["Authorization", "X-Total-Count", "X-Rate-Limit", "Content-Type"],
+    "expose_headers": ["Authorization", "X-Total-Count", "X-Rate-Limit", "Content-Type", "Server-Timing"],
     "supports_credentials": True,
     "max_age": 3600
 }})
@@ -458,6 +458,7 @@ def reject_malformed_json():
 @app.before_request
 def capture_request_start_and_payload():
     g.request_start_time = time.time()
+    g.request_monotonic_start = time.perf_counter()
     g.suspicious_matches = []
     if request.method == "OPTIONS":
         return None
@@ -497,6 +498,15 @@ def capture_request_start_and_payload():
 
     if not _is_code_submission_path(request.path):
         g.suspicious_matches = _detect_suspicious_payload(raw_payload)
+
+
+@app.after_request
+def add_server_timing(response):
+    start = getattr(g, "request_monotonic_start", None)
+    if start is not None and request.path.startswith("/api/"):
+        elapsed_ms = (time.perf_counter() - start) * 1000
+        response.headers.add("Server-Timing", f"app;dur={elapsed_ms:.2f}")
+    return response
 
 
 @app.after_request
