@@ -1266,7 +1266,7 @@ def get_admin_courses():
 def create_course():
     """Create new course"""
     try:
-        data = request.json
+        data = request.get_json(silent=True) or {}
         print(f"Creating course with data: {data}")
         
         course_id = data.get('id') or f"{data.get('title', '').lower().replace(' ', '-').replace('&', 'and')}-course"
@@ -1309,7 +1309,7 @@ def create_course():
 def update_course(course_id):
     """Update existing course"""
     try:
-        data = request.json
+        data = request.get_json(silent=True) or {}
         print(f"Updating course {course_id} with data: {data}")
         
         update_data = {
@@ -1414,7 +1414,7 @@ def get_course_modules(course_id):
 def create_module(course_id):
     """Create a new module for a course"""
     try:
-        data = request.json
+        data = request.get_json(silent=True) or {}
         print(f"Creating module for course {course_id} with data: {data}")
         
         # Verify course exists
@@ -1473,7 +1473,7 @@ def get_module(module_id):
 def update_module(module_id):
     """Update an existing module"""
     try:
-        data = request.json
+        data = request.get_json(silent=True) or {}
         print(f"Updating module {module_id} with data: {data}")
         
         update_data = {
@@ -1560,7 +1560,7 @@ def get_module_lessons(module_id):
 def create_lesson(module_id):
     """Create a new lesson for a module"""
     try:
-        data = request.json
+        data = request.get_json(silent=True) or {}
         print(f"Creating lesson for module {module_id} with data: {data}")
         
         # Verify module exists
@@ -1625,7 +1625,7 @@ def get_lesson(lesson_id):
 def update_lesson(lesson_id):
     """Update an existing lesson"""
     try:
-        data = request.json
+        data = request.get_json(silent=True) or {}
         print(f"Updating lesson {lesson_id} with data: {data}")
         
         update_data = {
@@ -1689,7 +1689,7 @@ def delete_lesson(lesson_id):
 def add_lesson_legacy(course_id):
     """Add lesson to course (legacy endpoint)"""
     try:
-        data = request.json
+        data = request.get_json(silent=True) or {}
         
         lesson = {
             "id": data.get('id') or str(uuid.uuid4()),

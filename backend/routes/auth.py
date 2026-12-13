@@ -54,7 +54,7 @@ def get_nonce():
         return jsonify({'status': 'ok'})
     
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         wallet_address = data.get('wallet_address')
         
         if not wallet_address:
@@ -93,7 +93,7 @@ def verify_signature():
         return jsonify({'status': 'ok'})
     
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         wallet_address = data.get('wallet_address')
         signature = data.get('signature')
         message = data.get('message')
@@ -235,7 +235,7 @@ def register():
         return jsonify({'status': 'ok'})
     
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         email = data.get('email', '').strip().lower()
         password = data.get('password', '')
         username = data.get('username', '').strip()
@@ -349,7 +349,7 @@ def login():
         return jsonify({'status': 'ok'})
     
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         email = data.get('email', '').strip().lower()
         password = data.get('password', '')
         
@@ -488,7 +488,7 @@ def update_profile():
                 "error": "Invalid token"
             }), 401
         
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         name = data.get('name', '').strip()
         bio = data.get('bio', '').strip()
         avatar = data.get('avatar', '').strip()
@@ -572,7 +572,7 @@ def add_metamask_email():
                 "error": "Invalid token"
             }), 401
         
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         email = data.get('email', '').strip().lower()
         name = data.get('name', '').strip()
         

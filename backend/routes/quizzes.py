@@ -104,7 +104,7 @@ def create_quiz_room():
         return response
 
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         host_name = data.get('host_name', 'Anonymous Host').strip()
         room_title = data.get('room_title', 'Quiz Room').strip()
         is_private = data.get('is_private', False)
@@ -181,7 +181,7 @@ def join_room():
         return response
 
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         room_code = data.get('room_code', '').upper()
         username = data.get('username', '').strip()
 
@@ -377,7 +377,7 @@ def submit_answer(session_id):
         return response
     
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         user_answer = data.get('answer', '')
         question_data = data.get('question_data', {})
         
@@ -562,7 +562,7 @@ def generate_ai_quiz():
         return response
 
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         topic = data.get('topic', 'General')
         difficulty = data.get('difficulty', 'medium')
         num_questions = int(data.get('num_questions', 5))
@@ -624,7 +624,7 @@ def generate_ai_questions(room_code):
         return response
 
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         topic = data.get('topic', 'General')
         num_easy = int(data.get('num_easy', 3))
         num_medium = int(data.get('num_medium', 3))
@@ -786,7 +786,7 @@ def add_question(room_code):
         return response
 
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         question_text = data.get('question_text')
         options = data.get('options')
         correct_answer = data.get('correct_answer')
@@ -1133,7 +1133,7 @@ def create_quiz():
         return response
 
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
 
         quiz = {
             "id": str(uuid.uuid4()),
@@ -1200,7 +1200,7 @@ def submit_traditional_quiz(quiz_id):
 
     try:
         db = get_db()
-        data = request.get_json() or {}
+        data = request.get_json(silent=True) or {}
         answers = data.get('answers') or {}
         participant_name = (data.get('participant_name') or 'User').strip()
 

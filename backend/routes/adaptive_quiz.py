@@ -28,7 +28,7 @@ def start_adaptive_quiz():
         return response
     
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         user_id = data.get('user_id', f'anonymous_{uuid.uuid4()}')
         
         ai_service = get_ai_service()
@@ -70,7 +70,7 @@ def submit_answer(session_id):
         return response
     
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         user_answer = data.get('answer', '').upper()
         question_data = data.get('question_data', {})
         
@@ -190,7 +190,7 @@ def get_ai_prediction():
         return response
     
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         question_text = data.get('question_text', '')
         choices = data.get('choices', {})
         

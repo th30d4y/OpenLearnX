@@ -27,7 +27,7 @@ async def start_test():
     if not user_id:
         return jsonify({"error": "Authentication required"}), 401
     
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     subject = data.get('subject', 'General')
     
     mongo_service = current_app.config['MONGO_SERVICE']
@@ -70,7 +70,7 @@ async def submit_answer():
     if not user_id:
         return jsonify({"error": "Authentication required"}), 401
     
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     session_id = data.get('session_id')
     question_id = data.get('question_id')
     answer = data.get('answer')
