@@ -524,10 +524,15 @@ def update_profile():
         bio = data.get('bio', '').strip()
         avatar = data.get('avatar', '').strip()
         
-        # Update user profile
+        # Email users are keyed by ObjectId, wallet users by their lowercase address
         from bson.objectid import ObjectId
+        if ObjectId.is_valid(str(user_id)):
+            user_filter = {"_id": ObjectId(str(user_id))}
+        else:
+            user_filter = {"wallet_address": str(user_id).lower()}
+
         result = db.users.update_one(
-            {"_id": ObjectId(user_id)},
+            user_filter,
             {
                 "$set": {
                     "name": name,
@@ -545,10 +550,11 @@ def update_profile():
             }), 404
         
         # Get updated user
-        user = db.users.find_one({"_id": ObjectId(user_id)})
+        user = db.users.find_one(user_filter)
         
         user_response = {
-            "id": str(user["_id"]),
+            "id": user.get("wallet_address") or str(user["_id"]),
+            "wallet_address": user.get("wallet_address", ""),
             "email": user.get('email', ''),
             "username": user.get('username', ''),
             "name": user.get('name', ''),
