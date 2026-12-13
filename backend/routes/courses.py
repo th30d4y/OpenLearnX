@@ -71,29 +71,6 @@ def _page_args(default=100, maximum=500):
     return limit, skip
 
 
-def _find_course(course_id, projection=None):
-    """Resolve a course by string ``_id``, ObjectId ``_id``, or legacy ``id``.
-
-    This is the single resolution order used by every route in this module,
-    matching ``GET /<course_id>``. ``projection`` is passed through to
-    ``find_one`` when given.
-    """
-    def _find(query):
-        if projection is not None:
-            return db.courses.find_one(query, projection)
-        return db.courses.find_one(query)
-
-    course = _find({"_id": course_id})
-    if not course:
-        try:
-            course = _find({"_id": ObjectId(course_id)})
-        except Exception:
-            course = None
-    if not course:
-        course = _find({"id": course_id})
-    return course
-
-
 @bp.route("/", methods=["GET"])
 @bp.route("", methods=["GET"])
 def list_courses():
