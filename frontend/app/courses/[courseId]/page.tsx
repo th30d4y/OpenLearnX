@@ -1,5 +1,7 @@
 "use client"
 
+import { backendBaseUrl } from '@/lib/backend-url'
+import { CourseBreadcrumbs } from "@/components/course-breadcrumbs"
 import { useEffect, useState } from "react"
 import { useRouter, useParams } from "next/navigation"
 import { Loader2, Play, Clock, BookOpen, ChevronDown, ChevronRight, User, Users, CheckCircle } from "lucide-react"
@@ -9,7 +11,7 @@ import { useAuth } from "@/context/auth-context"
 import { CertificateModal } from "@/components/certificate-modal"
 import { Button } from "@/components/ui/button"
 
-const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
+const API_BASE = backendBaseUrl
 
 type Course = {
   id: string
@@ -76,7 +78,7 @@ export default function CoursePage() {
     try {
       const token = localStorage.getItem("openlearnx_jwt_token") || localStorage.getItem("openlearnx_token")
       const targetCourseId = overrideCourseId || courseId
-      await fetch(`${API_BASE}/api/courses/${targetCourseId}/activity`, {
+      await fetch(`${API_BASE}/api/courses/${encodeURIComponent(targetCourseId)}/activity`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -103,7 +105,7 @@ export default function CoursePage() {
   const fetchRegistrationStatus = async (targetId: string) => {
     try {
       const token = localStorage.getItem("openlearnx_jwt_token") || localStorage.getItem("openlearnx_token")
-      const resp = await fetch(`${API_BASE}/api/courses/${targetId}/registration`, {
+      const resp = await fetch(`${API_BASE}/api/courses/${encodeURIComponent(targetId)}/registration`, {
         headers: {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -121,7 +123,7 @@ export default function CoursePage() {
     setLoading(true)
     setError(null)
     try {
-      const courseResponse = await api.get<Course>(`/api/courses/${courseId}?t=${Date.now()}`)
+      const courseResponse = await api.get<Course>(`/api/courses/${encodeURIComponent(courseId)}?t=${Date.now()}`)
       const courseData = courseResponse.data
       const targetId = courseData.id || courseId
       setCourse(courseData)
@@ -169,7 +171,7 @@ export default function CoursePage() {
 
     for (const module of modulesList) {
       try {
-        const lessonsResponse = await fetch(`${API_BASE}/api/modules/${module.id}/lessons`, {
+        const lessonsResponse = await fetch(`${API_BASE}/api/modules/${encodeURIComponent(module.id)}/lessons`, {
           headers: { "Content-Type": "application/json" },
         })
         if (!lessonsResponse.ok) { lessonsData[module.id] = []; continue }
@@ -279,7 +281,7 @@ export default function CoursePage() {
     try {
       const token = localStorage.getItem("openlearnx_jwt_token") || localStorage.getItem("openlearnx_token")
       if (selectedLessonId) {
-        await fetch(`${API_BASE}/api/courses/${courseId}/lessons/${selectedLessonId}/complete`, {
+        await fetch(`${API_BASE}/api/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(selectedLessonId)}/complete`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -347,6 +349,7 @@ export default function CoursePage() {
       <header className="border-b border-border bg-card">
         <div className="w-full px-6 sm:px-8 lg:px-12 py-5 flex flex-wrap items-center justify-between gap-3">
           <div>
+            <CourseBreadcrumbs courseId={course.id} courseTitle={course.title} />
             <h1 className="text-2xl font-semibold text-card-foreground">{course.title}</h1>
             <p className="text-sm text-muted-foreground">by {course.mentor || "OpenLearnX Instructor"}</p>
           </div>

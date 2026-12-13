@@ -1,5 +1,6 @@
 from flask import Blueprint, request, jsonify, session, current_app
 import uuid
+import re
 import logging
 import random
 import secrets
@@ -8,7 +9,7 @@ import hmac
 from functools import wraps
 import string
 from datetime import datetime, timedelta
-from pymongo import MongoClient
+from utils.database import get_database
 import os
 from activity_logger import log_user_activity, resolve_user_identity
 import logging
@@ -18,9 +19,7 @@ _log = logging.getLogger(__name__)
 bp = Blueprint('exam', __name__)
 
 # MongoDB connection
-mongo_uri = os.getenv('MONGODB_URI', 'mongodb://localhost:27017/')
-client = MongoClient(mongo_uri)
-db = client.openlearnx
+db = get_database()
 
 def get_db():
     """Get database connection"""
@@ -59,9 +58,6 @@ def create_exam():
     """Create a new coding exam"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
     
     try:
@@ -219,9 +215,6 @@ def join_exam():
     """Student joins exam using unique code and their name"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
     
     try:
@@ -357,15 +350,150 @@ def join_exam():
         traceback.print_exc()
         return jsonify({"error": f"Failed to join exam: {str(e)}"}), 500
 
+_WALLET_RE = re.compile(r"^0x[0-9a-fA-F]{40}$")
+
+
+@bp.route("/wallet-auth-message", methods=["POST", "OPTIONS"])
+def wallet_auth_message():
+    """Issue a single-use message a wallet must sign to join an exam."""
+    if request.method == "OPTIONS":
+        return jsonify({'status': 'ok'})
+    try:
+        data = request.get_json(silent=True) or {}
+        wallet = str(data.get('wallet_address') or '').strip()
+        exam_code = str(data.get('exam_code') or '').upper().strip()
+        if not _WALLET_RE.match(wallet) or not exam_code:
+            return jsonify({"success": False, "error": "Valid wallet_address and exam_code are required"}), 400
+        exam = db.exams.find_one({"exam_code": exam_code})
+        if not exam:
+            return jsonify({"success": False, "error": "Invalid exam code"}), 404
+        if exam.get('status') == 'completed':
+            return jsonify({"success": False, "error": "This exam has already ended"}), 400
+
+        nonce = str(uuid.uuid4())
+        try:
+            db.auth_nonces.create_index("created_at", expireAfterSeconds=300)
+        except Exception:
+            pass
+        db.auth_nonces.insert_one({
+            "nonce": nonce,
+            "wallet_address": wallet.lower(),
+            "exam_code": exam_code,
+            "created_at": datetime.utcnow(),
+        })
+        message = (
+            "OpenLearnX exam join\n"
+            f"Exam: {exam_code}\n"
+            f"Address: {wallet}\n"
+            f"Nonce: {nonce}"
+        )
+        return jsonify({"success": True, "message": message})
+    except Exception:
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
+
+
+@bp.route("/join-exam-wallet", methods=["POST", "OPTIONS"])
+def join_exam_wallet():
+    """Join an exam after proving wallet ownership with a signed single-use message."""
+    if request.method == "OPTIONS":
+        return jsonify({'status': 'ok'})
+    try:
+        data = request.get_json(silent=True) or {}
+        wallet = str(data.get('wallet_address') or '').strip()
+        exam_code = str(data.get('exam_code') or '').upper().strip()
+        signature = str(data.get('signature') or '').strip()
+        student_name = str(data.get('student_name') or '').strip()
+        if not _WALLET_RE.match(wallet) or not exam_code or not signature or not student_name:
+            return jsonify({"success": False, "error": "wallet_address, exam_code, signature and student_name are required"}), 400
+        if len(student_name) > 80:
+            return jsonify({"success": False, "error": "Student name is too long"}), 400
+
+        exam = db.exams.find_one({"exam_code": exam_code})
+        if not exam:
+            return jsonify({"success": False, "error": "Invalid exam code"}), 404
+        if exam.get('status') == 'completed':
+            return jsonify({"success": False, "error": "This exam has already ended"}), 400
+
+        # Consume the nonce first so a signature can only ever be used once. The signed
+        # message is rebuilt from the stored nonce, never taken from the client.
+        record = db.auth_nonces.find_one_and_delete({
+            "wallet_address": wallet.lower(),
+            "exam_code": exam_code,
+        })
+        if not record:
+            return jsonify({"success": False, "error": "Invalid or expired authentication message"}), 401
+        message = (
+            "OpenLearnX exam join\n"
+            f"Exam: {exam_code}\n"
+            f"Address: {wallet}\n"
+            f"Nonce: {record['nonce']}"
+        )
+        try:
+            from eth_account.messages import encode_defunct
+            from web3 import Web3
+            recovered = Web3().eth.account.recover_message(encode_defunct(text=message), signature=signature)
+        except Exception:
+            return jsonify({"success": False, "error": "Invalid signature"}), 401
+        if recovered.lower() != wallet.lower():
+            return jsonify({"success": False, "error": "Signature verification failed"}), 401
+
+        max_participants = exam.get('max_participants', 50)
+        participants = exam.get('participants', [])
+        if any(p.get('wallet_address', '').lower() == wallet.lower() for p in participants):
+            return jsonify({"success": False, "error": "This wallet has already joined the exam"}), 400
+
+        participant = {
+            "name": student_name,
+            "wallet_address": wallet.lower(),
+            "blockchain_verified": True,
+            "joined_at": datetime.now(),
+            "session_id": str(uuid.uuid4()),
+            "score": 0,
+            "submission": None,
+            "language": None,
+            "submission_time": None,
+            "completed": False,
+            "rank": 0,
+            "test_results": [],
+        }
+        result = db.exams.update_one(
+            {
+                "exam_code": exam_code,
+                f"participants.{max(int(max_participants), 1) - 1}": {"$exists": False},
+                "participants.name": {"$not": re.compile(f"^{re.escape(student_name)}$", re.IGNORECASE)},
+                "participants.wallet_address": {"$ne": wallet.lower()},
+            },
+            {"$push": {"participants": participant}},
+        )
+        if result.modified_count == 0:
+            return jsonify({"success": False, "error": "Exam is full or the name/wallet is already taken"}), 400
+
+        return jsonify({
+            "success": True,
+            "message": f"Successfully joined exam: {exam['title']}",
+            "session_id": participant['session_id'],
+            "exam_info": {
+                "title": exam['title'],
+                "duration_minutes": exam['duration_minutes'],
+                "status": exam['status'],
+                "participants_count": len(participants) + 1,
+                "max_participants": max_participants,
+                "languages": exam.get('problem', {}).get('languages', ['python']),
+                "problem_title": exam.get('problem', {}).get('title', ''),
+            },
+        })
+    except Exception:
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
+
+
 @bp.route("/start-exam", methods=["POST", "OPTIONS"])
 @host_required
 def start_exam():
     """Host starts the exam"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
     
     try:
@@ -418,9 +546,6 @@ def submit_solution():
     """Submit coding solution for evaluation - WITH DEBUG LOGGING"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     try:
@@ -703,9 +828,6 @@ def get_leaderboard(exam_code):
     """Get real-time leaderboard visible to all participants"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "GET,OPTIONS")
         return response
     
     try:
@@ -715,8 +837,12 @@ def get_leaderboard(exam_code):
         if not exam:
             return jsonify({"error": "Exam not found"}), 404
         
-        participants = exam.get('participants', [])
-        
+        public_fields = ("name", "score", "completed", "submission_time", "language", "tests_passed")
+        participants = [
+            {key: participant[key] for key in public_fields if key in participant}
+            for participant in exam.get("participants", [])
+        ]
+
         # Sort by score and submission time
         completed_participants = [p for p in participants if p.get('completed', False)]
         leaderboard = sorted(
@@ -764,9 +890,6 @@ def get_exam_problem(exam_code):
     """Get problem details for participants"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "GET,OPTIONS")
         return response
     
     try:
@@ -807,9 +930,6 @@ def get_host_dashboard(exam_code):
     """Get comprehensive host dashboard data"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "GET,OPTIONS")
         return response
     
     try:
@@ -886,9 +1006,6 @@ def get_exam_info(exam_code):
     """Get detailed information about an exam for the host panel"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "GET,OPTIONS")
         return response
     
     try:
@@ -931,9 +1048,6 @@ def get_participants(exam_code):
     """Get list of participants for host panel monitoring"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "GET,OPTIONS")
         return response
     
     try:
@@ -968,9 +1082,6 @@ def remove_participant():
     """Remove a participant from an exam (host only)"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
     
     try:
@@ -1004,9 +1115,6 @@ def stop_exam():
     """Stop an exam early (host only)"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
     
     try:
@@ -1043,9 +1151,6 @@ def upload_question():
     """Host uploads a custom question to their exam"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
     
     try:
@@ -1131,9 +1236,6 @@ def update_duration():
     """Update exam duration (host only, before exam starts)"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
     
     try:
@@ -1186,9 +1288,6 @@ def debug_join_data():
     """Debug what data is actually being received"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     # Echoes raw request bodies; only available when debugging is enabled.

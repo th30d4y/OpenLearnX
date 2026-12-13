@@ -32,48 +32,53 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [walletConnected, setWalletConnected] = useState(false)
   const [showMetaMaskEmailModal, setShowMetaMaskEmailModal] = useState(false)
 
-  // Initialize auth state from localStorage
   useEffect(() => {
+    let current = true
+    let retry: number | undefined
+    let delay = 1000
+
     const initializeAuth = async () => {
+      let retryScheduled = false
       try {
         const storedToken = localStorage.getItem("openlearnx_jwt_token")
-        const storedUser = localStorage.getItem("openlearnx_user")
-        const storedMethod = localStorage.getItem("openlearnx_auth_method") as "metamask" | "email" | null
+        if (!storedToken) return
+        const storedMethod = localStorage.getItem("openlearnx_auth_method")
+        const verification = await authService.verifyToken(storedToken)
+        if (!current || localStorage.getItem("openlearnx_jwt_token") !== storedToken) return
 
-        if (storedToken) {
-          // Verify token is still valid
-          const verification = await authService.verifyToken(storedToken)
-          
-          if (verification.valid && verification.user) {
-            setToken(storedToken)
-            setUser(verification.user)
-            setAuthMethod(storedMethod || "email")
-            
-            // If MetaMask, restore wallet address
-            if (storedMethod === "metamask") {
-              const storedWallet = localStorage.getItem("openlearnx_wallet")
-              if (storedWallet) {
-                setWalletAddress(storedWallet)
-                setWalletConnected(true)
-              }
+        if (verification.unavailable) {
+          retry = window.setTimeout(() => { void initializeAuth() }, delay)
+          retryScheduled = true
+          delay = Math.min(15000, delay * 2)
+          return
+        }
+
+        if (verification.valid && verification.user) {
+          setToken(storedToken)
+          setUser(verification.user)
+          setAuthMethod(storedMethod === "metamask" ? "metamask" : "email")
+          if (storedMethod === "metamask") {
+            const storedWallet = localStorage.getItem("openlearnx_wallet")
+            if (storedWallet) {
+              setWalletAddress(storedWallet)
+              setWalletConnected(true)
             }
-          } else {
-            // Token expired or invalid
-            authService.clearToken()
-            setToken(null)
-            setUser(null)
-            setAuthMethod(null)
           }
+        } else {
+          authService.clearToken()
         }
       } catch (error) {
         console.error("Auth initialization error:", error)
-        authService.clearToken()
       } finally {
-        setIsLoadingAuth(false)
+        if (current && !retryScheduled) setIsLoadingAuth(false)
       }
     }
 
-    initializeAuth()
+    void initializeAuth()
+    return () => {
+      current = false
+      if (retry !== undefined) window.clearTimeout(retry)
+    }
   }, [])
 
   /**

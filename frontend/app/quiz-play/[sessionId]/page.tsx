@@ -1,10 +1,11 @@
 'use client'
+import { backendBaseUrl } from '@/lib/backend-url'
 import React, { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { Brain, Trophy, ArrowRight, CheckCircle, XCircle, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
-const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
+const API_BASE = backendBaseUrl
 
 interface Question {
   question_id: string
@@ -44,6 +45,8 @@ export default function QuizPlayPage() {
   const [lastResult, setLastResult] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [quizCompleted, setQuizCompleted] = useState(false)
+  const [deadline, setDeadline] = useState<number | null>(null)
+  const [remaining, setRemaining] = useState<number | null>(null)
   const [waitingForHost, setWaitingForHost] = useState(false)
 
   const getCurrentDifficulty = () => sessionStats?.current_difficulty || 'easy'
@@ -58,6 +61,7 @@ export default function QuizPlayPage() {
       const data = await response.json()
       if (data.success) {
         setWaitingForHost(false)
+        setDeadline(typeof data.ends_at_ms === "number" ? data.ends_at_ms : null)
         if (data.quiz_completed) {
           // Restore the saved totals so a reload shows the real results
           if (data.final_stats) {
@@ -99,6 +103,10 @@ export default function QuizPlayPage() {
 
   const submitAnswer = async () => {
     if (!selectedAnswer || !currentQuestion) return
+    if (deadline !== null && Date.now() >= deadline) {
+      await fetchNextQuestion()
+      return
+    }
     try {
       setLoading(true)
       const token = localStorage.getItem('openlearnx_jwt_token') || localStorage.getItem('openlearnx_token')
@@ -121,7 +129,8 @@ export default function QuizPlayPage() {
           accuracy: data.session_stats?.accuracy || prev.accuracy || 0,
         }))
       } else {
-        alert(`Error: ${data.error}`)
+        if (response.status === 410) await fetchNextQuestion()
+        else alert(`Error: ${data.error}`)
       }
     } catch {
       alert('Failed to submit answer')
@@ -147,6 +156,17 @@ export default function QuizPlayPage() {
     const timer = setInterval(fetchNextQuestion, 3000)
     return () => clearInterval(timer)
   }, [waitingForHost])
+
+  useEffect(() => {
+    if (deadline === null || quizCompleted) return
+    const update = () => {
+      const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
+      setRemaining(seconds)
+    }
+    update()
+    const timer = window.setInterval(update, 1000)
+    return () => window.clearInterval(timer)
+  }, [deadline, quizCompleted])
 
   const difficultyBadge = (d: string) => {
     switch (d) {
@@ -293,6 +313,11 @@ export default function QuizPlayPage() {
 
   return (
     <div className="min-h-screen bg-background p-4">
+      {deadline !== null && remaining !== null && (
+        <p className="mx-auto max-w-3xl px-4 pt-4 text-sm text-muted-foreground">
+          {remaining > 0 ? `Time remaining: ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}` : 'Time has expired'}
+        </p>
+      )}
       <div className="max-w-3xl mx-auto py-6 space-y-5">
         {/* Stats bar */}
         <div className="rounded-xl border border-border bg-card p-4">

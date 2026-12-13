@@ -33,7 +33,13 @@ export function QuizRunner({ quizId }: { quizId?: string }) {
   const [isSubmittingAnswer, setIsSubmittingAnswer] = useState(false)
   const [isStartingQuiz, setIsStartingQuiz] = useState(false)
 
-  const availableSubjects = ["Math", "Science", "History", "Literature"] // Example subjects
+  const [availableSubjects, setAvailableSubjects] = useState<string[]>([])
+  useEffect(() => {
+    if (!user) return
+    api.get<{ subjects: string[] }>("/api/test/subjects")
+      .then(({ data }) => setAvailableSubjects(data.subjects))
+      .catch(() => toast.error("Could not load practice subjects."))
+  }, [user])
 
   useEffect(() => {
     if (!isLoadingAuth && !user) {

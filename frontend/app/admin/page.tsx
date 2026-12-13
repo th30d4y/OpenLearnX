@@ -1,5 +1,6 @@
 "use client"
 
+import { backendBaseUrl } from '@/lib/backend-url'
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -37,7 +38,7 @@ type DashboardCharts = {
   methods: ChartPoint[]
 }
 
-const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
+const API_BASE = backendBaseUrl
 
 export default function AdminDashboardPage() {
   const router = useRouter()

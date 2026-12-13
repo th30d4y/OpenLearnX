@@ -1,4 +1,5 @@
 'use client'
+import { backendBaseUrl } from '@/lib/backend-url'
 import React, { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { Play, Lock, Shield, AlertTriangle, Users, Trophy, Clock, Code, Zap, CheckCircle, XCircle } from 'lucide-react'
@@ -6,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
-const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
+const API_BASE = backendBaseUrl
 
 type UserRole = 'selector' | 'host' | 'participant'
 
