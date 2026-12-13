@@ -30,8 +30,15 @@ def list_courses():
     """Get all courses - DYNAMIC from database"""
     try:
         limit, skip = _page_args()
-        total_courses = db.courses.count_documents({})
-        courses = list(db.courses.find({}).skip(skip).limit(limit))
+        difficulty = request.args.get("difficulty", "").strip().lower()
+        if difficulty and difficulty not in ("beginner", "intermediate", "advanced"):
+            return jsonify({"error": "Unsupported course difficulty"}), 400
+        filters = {}
+        if difficulty:
+            value = {"$regex": f"^{difficulty}$", "$options": "i"}
+            filters["$or"] = [{"difficulty": value}, {"level": value}]
+        total_courses = db.courses.count_documents(filters)
+        courses = list(db.courses.find(filters).sort("_id", 1).skip(skip).limit(limit))
         
         course_list = []
         for course in courses:
