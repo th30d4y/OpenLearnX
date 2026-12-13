@@ -403,6 +403,17 @@ def submit_answer(session_id):
         if participant_index == -1:
             return jsonify({"success": False, "error": "Participant not found"}), 404
         
+        # Grade against the stored question, never against client-supplied data
+        client_question = question_data if isinstance(question_data, dict) else {}
+        stored_question = next(
+            (q for q in room.get('questions', [])
+             if q.get('question_id') == client_question.get('question_id')),
+            None
+        )
+        if not stored_question:
+            return jsonify({"success": False, "error": "Question not found in this room"}), 400
+        question_data = stored_question
+        
         # Check if answer is correct
         is_correct = user_answer.strip().lower() == question_data.get('correct_answer', '').strip().lower()
         current_difficulty = participant.get('current_difficulty', 'easy')
