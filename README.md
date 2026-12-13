@@ -86,11 +86,11 @@ anvil --fork-url https://eth.merkle.io
 ### 4. Set up the backend
 
 ```bash
-# Terminal 2
-cd backend
+# Terminal 2, from the repository root
 python3 -m venv venv
 source venv/bin/activate       # Windows: venv\Scripts\activate
 pip install -r requirements.txt
+cd backend
 
 # Deploy the smart contract and note the contract address
 python3 scripts/deploy.py
@@ -135,6 +135,10 @@ See [QUICK_START.md](./QUICK_START.md) for the full walkthrough and troubleshoot
 ## Docker & GHCR Self-Hosting
 
 OpenLearnX is published as an official multi-service container image on GitHub Container Registry (`linux/amd64`, running Next.js standalone, Flask/Gunicorn, and Nginx as non-root `appuser` on port `8080`).
+
+The Compose stack starts MongoDB and Redis with the application. The Nginx proxy forwards `/api/` to Flask and serves the standalone Next.js frontend on the same origin. Build the backend-only image from the repository root with `docker build -f backend/Dockerfile .` so Docker can read the root dependency file.
+
+For scheduled MongoDB backups, see the [backup guide](docs/mongodb-backups.md).
 
 ### Pull from GHCR
 

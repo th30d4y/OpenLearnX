@@ -122,7 +122,7 @@ class AuthService {
   /**
    * Verify JWT token
    */
-  async verifyToken(token: string): Promise<{ valid: boolean; user?: User }> {
+  async verifyToken(token: string): Promise<{ valid: boolean; user?: User; unavailable?: boolean }> {
     try {
       const response = await api.post(
         "/api/auth/verify-token",
@@ -135,8 +135,10 @@ class AuthService {
       )
       return response.data
     } catch (error: any) {
+      const status = error.response?.status
       return {
         valid: false,
+        unavailable: ![400, 401, 403, 404, 422].includes(status),
       }
     }
   }

@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from datetime import datetime, timedelta, timezone
-from pymongo import MongoClient
+from utils.database import get_database
 import os
 from bson import ObjectId
 import logging
@@ -11,9 +11,7 @@ bp = Blueprint('dashboard', __name__)
 logger = logging.getLogger(__name__)
 
 # MongoDB connection
-mongo_uri = os.getenv('MONGODB_URI', 'mongodb://localhost:27017/')
-client = MongoClient(mongo_uri)
-db = client.openlearnx
+db = get_database()
 
 def verify_wallet_authentication():
     """Verify authentication via JWT only. Fails closed — no unauthenticated header fallback.
@@ -208,7 +206,7 @@ def get_comprehensive_stats():
         # Real calculations (no fake data)
         total_xp = calculate_real_total_xp(courses, quizzes, coding_submissions, achievements)
         completed_courses = len([c for c in courses if c.get('completed', False)])
-        courses_completed = len(courses) if courses else completed_courses
+        courses_completed = completed_courses
         coding_problems_solved = len(coding_submissions)
         quiz_accuracy = calculate_real_quiz_accuracy(quizzes)
         coding_streak = calculate_real_coding_streak(coding_submissions)

@@ -23,11 +23,12 @@ export function CourseSidebar({ courseId, modules, activeLessonId }: CourseSideb
               {(module.lessons ?? []).map((lesson) => (
                 <li key={lesson.id}>
                   <Link
-                    href={`/courses/${courseId}/lesson/${lesson.id}`}
+                    href={`/courses/${encodeURIComponent(courseId)}/lesson/${encodeURIComponent(lesson.id)}`}
+                    aria-current={activeLessonId === lesson.id ? "page" : undefined}
                     className={cn(
                       "flex items-center gap-2 p-2 rounded-md text-sm transition-colors",
                       activeLessonId === lesson.id
-                        ? "bg-primary-blue text-white"
+                        ? "bg-primary text-primary-foreground font-semibold"
                         : "text-gray-700 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-700",
                     )}
                   >

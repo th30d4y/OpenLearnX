@@ -4,11 +4,9 @@ pragma solidity ^0.8.19;
 import "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import "@openzeppelin/contracts/token/ERC721/extensions/ERC721URIStorage.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
-import "@openzeppelin/contracts/utils/Counters.sol";
 
 contract CertificateNFT is ERC721, ERC721URIStorage, Ownable {
-    using Counters for Counters.Counter;
-    Counters.Counter private _tokenIds;
+    uint256 private _tokenIds;
     
     struct Certificate {
         string subject;
@@ -42,7 +40,7 @@ contract CertificateNFT is ERC721, ERC721URIStorage, Ownable {
 
     /// @notice Mark a certificate as no longer valid; verifyCertificate then returns false.
     function revokeCertificate(uint256 tokenId) public onlyOwner {
-        require(_exists(tokenId), "Certificate does not exist");
+        require(_ownerOf(tokenId) != address(0), "Certificate does not exist");
         require(certificates[tokenId].verified, "Certificate already revoked");
         certificates[tokenId].verified = false;
         emit CertificateRevoked(tokenId);
@@ -52,8 +50,7 @@ contract CertificateNFT is ERC721, ERC721URIStorage, Ownable {
         address to,
         string memory _tokenURI
     ) public onlyOwner returns (uint256) {
-        _tokenIds.increment();
-        uint256 newTokenId = _tokenIds.current();
+        uint256 newTokenId = ++_tokenIds;
         
         _mint(to, newTokenId);
         _setTokenURI(newTokenId, _tokenURI);
@@ -89,8 +86,7 @@ contract CertificateNFT is ERC721, ERC721URIStorage, Ownable {
         require(!_hasSubjectCertificate[to][subjectKey], "Certificate already issued for subject");
         _hasSubjectCertificate[to][subjectKey] = true;
 
-        _tokenIds.increment();
-        uint256 newTokenId = _tokenIds.current();
+        uint256 newTokenId = ++_tokenIds;
         
         _mint(to, newTokenId);
         _setTokenURI(newTokenId, _tokenURI);
@@ -115,7 +111,7 @@ contract CertificateNFT is ERC721, ERC721URIStorage, Ownable {
         view 
         returns (Certificate memory) 
     {
-        require(_exists(tokenId), "Certificate does not exist");
+        require(_ownerOf(tokenId) != address(0), "Certificate does not exist");
         return certificates[tokenId];
     }
     
@@ -132,14 +128,23 @@ contract CertificateNFT is ERC721, ERC721URIStorage, Ownable {
         view 
         returns (bool) 
     {
-        require(_exists(tokenId), "Certificate does not exist");
+        require(_ownerOf(tokenId) != address(0), "Certificate does not exist");
         return certificates[tokenId].verified;
     }
     
     function totalSupply() public view returns (uint256) {
-        return _tokenIds.current();
+        return _tokenIds;
     }
     
+    /// @dev Certificates attest to the original recipient and cannot be transferred.
+    function _beforeTokenTransfer(address from, address to, uint256 firstTokenId, uint256 batchSize)
+        internal
+        override
+    {
+        require(from == address(0) || to == address(0), "Certificates cannot be transferred");
+        super._beforeTokenTransfer(from, to, firstTokenId, batchSize);
+    }
+
     // Override required functions
     function _burn(uint256 tokenId) 
         internal 

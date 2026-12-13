@@ -6,11 +6,12 @@ import random
 import string
 from datetime import datetime, timedelta
 from utils.audit_queue import enqueue_audit
+from werkzeug.exceptions import BadRequest
 from flask import Flask, jsonify, request, make_response, g
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager, jwt_required, get_jwt_identity, create_access_token
 from dotenv import load_dotenv
-from pymongo import MongoClient
+from utils.database import get_database
 from bson import ObjectId
 import hashlib
 import time
@@ -264,9 +265,10 @@ CORS(app, resources={r"/api/*": {
         "X-Requested-With",
         "X-User-ID",
         "X-Session-Token",
+        "X-Host-Token",
         "X-Firebase-Token"
     ],
-    "expose_headers": ["Authorization", "X-Total-Count", "X-Rate-Limit", "Content-Type"],
+    "expose_headers": ["Authorization", "X-Total-Count", "X-Rate-Limit", "Content-Type", "Server-Timing"],
     "supports_credentials": True,
     "max_age": 3600
 }})
@@ -446,8 +448,18 @@ def _redact_text(text):
 
 
 @app.before_request
+def reject_malformed_json():
+    if request.path.startswith("/api/") and request.method in ("POST", "PUT", "PATCH", "DELETE") and request.is_json:
+        try:
+            request.get_json()
+        except BadRequest:
+            return jsonify({"error": "Malformed JSON request body"}), 400
+
+
+@app.before_request
 def capture_request_start_and_payload():
     g.request_start_time = time.time()
+    g.request_monotonic_start = time.perf_counter()
     g.suspicious_matches = []
     if request.method == "OPTIONS":
         return None
@@ -496,6 +508,15 @@ def _persist_request_audit(document):
             database.security_logs.insert_one(document)
     except Exception:
         logger.exception("Could not persist request audit record")
+
+
+@app.after_request
+def add_server_timing(response):
+    start = getattr(g, "request_monotonic_start", None)
+    if start is not None and request.path.startswith("/api/"):
+        elapsed_ms = (time.perf_counter() - start) * 1000
+        response.headers.add("Server-Timing", f"app;dur={elapsed_ms:.2f}")
+    return response
 
 
 @app.after_request
@@ -602,7 +623,6 @@ def initialize_services():
         mongo_service = MongoService(app.config['MONGODB_URI'])
         app.config['MONGO_SERVICE'] = mongo_service
         services_initialized['mongodb'] = True
-        logger.info(f"✅ MongoService initialized with URI: {app.config['MONGODB_URI']}")
     except Exception as e:
         services_initialized['mongodb'] = False
         logger.error(f"❌ Failed MongoService init: {e}")
@@ -681,20 +701,10 @@ def register_blueprints():
 blueprints_registered, blueprints_failed = register_blueprints()
 
 # ✅ FIXED: Database connection with proper None handling
-_mongo_client = None
-
-
 def get_db():
-    """Get MongoDB database connection"""
-    global _mongo_client
+    """Get the shared MongoDB database."""
     try:
-        # MongoClient is thread-safe and pools connections; create it once.
-        if _mongo_client is None:
-            _mongo_client = MongoClient(app.config['MONGODB_URI'])
-        db = _mongo_client.openlearnx
-        # Test the connection
-        db.command('ismaster')
-        return db
+        return get_database(app.config["MONGODB_URI"])
     except Exception as e:
         logger.error(f"Database connection failed: {e}")
         return None
@@ -930,7 +940,6 @@ def internal_error(e):
 if __name__ == "__main__":
     print("🚀 Starting OpenLearnX Professional Dashboard Backend v5.0.0")
     print("📊 Features: Comprehensive Analytics, Real-time Data, Blueprint-based Certificate System")
-    print(f"🔗 MongoDB URI: {app.config['MONGODB_URI']}")
     print(f"🌐 Web3 Provider: {app.config['WEB3_PROVIDER_URL']}")
     print(f"📄 Contract Address: {app.config['CONTRACT_ADDRESS']}")
     print(f"🔐 JWT Expiration: {os.getenv('JWT_EXPIRATION_HOURS', 168)} hours")
