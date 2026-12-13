@@ -241,13 +241,26 @@ def join_exam():
             "test_results": []
         }
         
-        # Add participant to exam
+        # Add participant atomically: the filter re-checks capacity and name
+        # uniqueness in the same operation, so concurrent joins can't exceed
+        # the limit or duplicate a name.
+        import re as _re
         result = db.exams.update_one(
-            {"exam_code": exam_code},
+            {
+                "exam_code": exam_code,
+                f"participants.{max(int(max_participants), 1) - 1}": {"$exists": False},
+                "participants.name": {"$not": _re.compile(f"^{_re.escape(student_name)}$", _re.IGNORECASE)},
+            },
             {"$push": {"participants": participant}}
         )
         
         if result.modified_count == 0:
+            latest = db.exams.find_one({"exam_code": exam_code}) or {}
+            latest_participants = latest.get('participants', [])
+            if len(latest_participants) >= max_participants:
+                return jsonify({"error": "Exam is full"}), 400
+            if student_name.lower() in [p.get('name', '').lower() for p in latest_participants]:
+                return jsonify({"error": "Name already taken. Please choose a different name."}), 400
             print("❌ Failed to add participant to database")
             return jsonify({"error": "Failed to join exam"}), 500
         
