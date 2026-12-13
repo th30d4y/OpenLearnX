@@ -1,9 +1,9 @@
 from datetime import datetime
 import logging
-import os
 
-from flask import Blueprint, jsonify, request
-from pymongo import MongoClient
+from flask import Blueprint, current_app, jsonify, request
+import jwt
+from utils.database import get_database
 
 from services.real_compiler_service import real_compiler_service
 
@@ -12,16 +12,11 @@ logger = logging.getLogger(__name__)
 from utils.rate_limit import rate_limit
 bp = Blueprint("compiler", __name__)
 
-mongo_uri = os.getenv("MONGODB_URI", "mongodb://localhost:27017/")
-client = MongoClient(mongo_uri)
-db = client.openlearnx
+db = get_database()
 
 
 def _json_response(payload, status=200):
     response = jsonify(payload)
-    response.headers.add("Access-Control-Allow-Origin", "*")
-    response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-    response.headers.add("Access-Control-Allow-Methods", "GET,POST,OPTIONS")
     return response, status
 
 
@@ -52,6 +47,29 @@ def _log_security(event_type, action, severity="info", status_code=200, metadata
         print(f"Compiler security log failure: {e}")
 
 
+def _can_execute(data, allow_exam=False):
+    scheme, _, bearer = request.headers.get("Authorization", "").partition(" ")
+    if scheme.lower() == "bearer" and bearer:
+        try:
+            payload = jwt.decode(bearer, current_app.config["JWT_SECRET_KEY"], algorithms=["HS256"])
+            if payload.get("user_id") or payload.get("sub"):
+                return True
+        except jwt.InvalidTokenError:
+            return False
+    if not allow_exam:
+        return False
+    exam_code = data.get("exam_code")
+    session_id = data.get("session_id")
+    if not isinstance(exam_code, str) or not isinstance(session_id, str) or not session_id:
+        return False
+    exam = db.exams.find_one({
+        "exam_code": exam_code.upper(),
+        "status": "active",
+        "participants.session_id": session_id,
+    }, {"end_time": 1})
+    return exam is not None and (not exam.get("end_time") or datetime.now() <= exam["end_time"])
+
+
 @bp.route("/execute", methods=["POST", "OPTIONS"])
 @rate_limit(20, 60, "compiler-execute")
 def execute_code():
@@ -59,7 +77,11 @@ def execute_code():
         return _json_response({"status": "ok"}, 200)
 
     try:
-        data = request.get_json(silent=True) or {}
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return _json_response({"success": False, "error": "Expected a JSON object"}, 400)
+        if not _can_execute(data, allow_exam=True):
+            return _json_response({"success": False, "error": "Sign in or join an active exam to run code"}, 401)
         language = str(data.get("language", "python")).strip().lower()
         code = str(data.get("code", ""))
         input_data = str(data.get("input", ""))
@@ -194,7 +216,11 @@ def compiler_test():
     if request.method == "OPTIONS":
         return _json_response({"status": "ok"}, 200)
 
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _json_response({"success": False, "error": "Expected a JSON object"}, 400)
+    if not _can_execute(data):
+        return _json_response({"success": False, "error": "Sign in to test the compiler"}, 401)
     language = str(data.get("language", "python")).strip().lower()
 
     smoke_code = {
@@ -205,6 +231,18 @@ def compiler_test():
         "cpp": "#include <iostream>\nint main(){ std::cout << \"ok\\n\"; return 0; }",
         "go": "package main\nimport \"fmt\"\nfunc main(){ fmt.Println(\"ok\") }",
         "rust": "fn main(){ println!(\"ok\"); }",
+
+        "bash": 'printf "%s\n" ok',
+        "ruby": 'puts "ok"',
+        "php": '<?php echo "ok";',
+        "r": 'print("ok")',
+        "julia": 'println("ok")',
+        "perl": 'print "ok";',
+        "lua": 'print("ok")',
+        "swift": 'print("ok")',
+        "typescript": 'const output: string = "ok"; console.log(output);',
+        "csharp": 'using System; class Program { static void Main() { Console.WriteLine("ok"); } }',
+        "groovy": 'println "ok"',
     }
 
     if language not in smoke_code:

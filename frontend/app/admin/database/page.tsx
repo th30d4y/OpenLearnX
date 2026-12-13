@@ -1,5 +1,6 @@
 "use client"
 
+import { backendBaseUrl } from '@/lib/backend-url'
 import { FormEvent, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { getAdminToken, clearAdminToken } from "@/lib/admin-auth"
@@ -7,7 +8,7 @@ import { getAdminToken, clearAdminToken } from "@/lib/admin-auth"
 type CollectionInfo = { name: string; count: number }
 type DocumentRow = Record<string, unknown>
 
-const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
+const API_BASE = backendBaseUrl
 
 export default function AdminDatabasePage() {
   const router = useRouter()

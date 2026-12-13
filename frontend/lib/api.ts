@@ -1,6 +1,8 @@
+import { backendBaseUrl } from '@/lib/backend-url'
 import axios from "axios"
+import { toast } from "react-hot-toast"
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
+const API_BASE_URL = backendBaseUrl
 
 export const TOKEN_KEY = "openlearnx_jwt_token"
 const LEGACY_TOKEN_KEY = "openlearnx_token"
@@ -75,9 +77,16 @@ const api = axios.create({
   timeout: 10000, // 10 second timeout
 })
 
+// Requests that legitimately return 401 while the user is signing in.
+const AUTH_ENDPOINT = /\/api\/auth\/(login|register|verify|wallet-login|nonce)/
+
 let redirectingToLogin = false
 
-function handleUnauthorized(): void {
+function handleUnauthorized(url: string, sentToken: boolean): void {
+  // Only treat it as an expired session if we actually sent a token.
+  if (!sentToken || AUTH_ENDPOINT.test(url)) {
+    return
+  }
   clearSession()
   if (typeof window === "undefined" || redirectingToLogin) {
     return
@@ -92,6 +101,7 @@ function handleUnauthorized(): void {
   }
   redirectingToLogin = true
   delete api.defaults.headers.common["Authorization"]
+  toast.error("Your session has expired. Please sign in again.", { id: "api-session-expired" })
   try {
     window.location.replace(target)
   } catch {
@@ -114,8 +124,18 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
-      handleUnauthorized()
+    if (error.response?.status === 401 && typeof window !== "undefined") {
+      handleUnauthorized(String(error.config?.url ?? ""), Boolean(error.config?.headers?.Authorization))
+    }
+    if (error.response?.status === 429 && typeof window !== "undefined") {
+      const retryAfter = String(error.response.headers?.["retry-after"] ?? "")
+      const seconds = /^\d+$/.test(retryAfter) ? Number(retryAfter) : NaN
+      toast.error(
+        Number.isFinite(seconds) && seconds > 0
+          ? `Too many requests. Try again in ${seconds} seconds.`
+          : "Too many requests. Please try again shortly.",
+        { id: "api-rate-limit" },
+      )
     }
     return Promise.reject(error)
   },

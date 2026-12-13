@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime
 import docker
 import psutil
-from pymongo import MongoClient
+from utils.database import get_database
 from activity_logger import log_user_activity, resolve_user_identity
 from services.real_compiler_service import real_compiler_service
 import logging
@@ -17,9 +17,7 @@ _log = logging.getLogger(__name__)
 bp = Blueprint('coding', __name__)
 
 # MongoDB connection
-mongo_uri = os.getenv('MONGODB_URI', 'mongodb://localhost:27017/')
-client = MongoClient(mongo_uri)
-db = client.openlearnx
+db = get_database()
 
 def secure_execution_required(f):
     @wraps(f)

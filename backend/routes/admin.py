@@ -3,7 +3,7 @@ from functools import wraps
 import hmac
 import uuid
 from datetime import datetime
-from pymongo import MongoClient
+from utils.database import get_database
 from pymongo import DESCENDING
 import os
 from bson import ObjectId
@@ -21,9 +21,7 @@ from utils.rate_limit import too_many, is_blocked, client_ip
 bp = Blueprint('admin', __name__)
 
 # MongoDB connection
-mongo_uri = os.getenv('MONGODB_URI', 'mongodb://localhost:27017/')
-client = MongoClient(mongo_uri)
-db = client.openlearnx
+db = get_database()
 
 
 def _safe_json_payload():

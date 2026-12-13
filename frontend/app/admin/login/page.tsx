@@ -1,4 +1,5 @@
 'use client'
+import { backendBaseUrl } from '@/lib/backend-url'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { getAdminToken, setAdminToken, clearAdminToken } from "@/lib/admin-auth"
@@ -19,7 +20,7 @@ export default function AdminLogin() {
       if (token) {
         try {
           // Verify token with API - no hardcoded secret check
-          const response = await fetch(`${(process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")}/api/admin/test`, {
+          const response = await fetch(`${backendBaseUrl}/api/admin/test`, {
             headers: { 'Authorization': `Bearer ${token}` }
           })
           
@@ -54,7 +55,7 @@ export default function AdminLogin() {
     
     try {
       // Test API connection first
-      const testResponse = await fetch(`${(process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")}/api/admin/test`, {
+      const testResponse = await fetch(`${backendBaseUrl}/api/admin/test`, {
         headers: { 'Authorization': `Bearer ${adminToken}` }
       })
 

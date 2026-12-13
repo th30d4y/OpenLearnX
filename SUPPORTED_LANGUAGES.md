@@ -30,7 +30,7 @@ The code execution platform now supports **20+ programming languages** with comp
 | **Go** | `go` | 14s | 256MB | `go build` | `./program` |
 | **Rust** | `rust` | 20s | 512MB | `rustc -O` | `./program` |
 | **Swift** | `swift` | 15s | 256MB | `swiftc -O` | `./program` |
-| **TypeScript** | `ts` | 10s | 256MB | `tsc` | `node` |
+| **TypeScript** | `ts` | 10s | 256MB | — | Node 24 (erasable TypeScript syntax) |
 | **C#** | `cs`, `csharp` | 15s | 512MB | `dotnet build` | `dotnet` |
 | **Groovy** | `groovy` | 12s | 256MB | none | `groovy` |
 
