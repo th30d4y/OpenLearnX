@@ -715,8 +715,12 @@ def get_leaderboard(exam_code):
         if not exam:
             return jsonify({"error": "Exam not found"}), 404
         
-        participants = exam.get('participants', [])
-        
+        public_fields = ("name", "score", "completed", "submission_time", "language", "tests_passed")
+        participants = [
+            {key: participant[key] for key in public_fields if key in participant}
+            for participant in exam.get("participants", [])
+        ]
+
         # Sort by score and submission time
         completed_participants = [p for p in participants if p.get('completed', False)]
         leaderboard = sorted(

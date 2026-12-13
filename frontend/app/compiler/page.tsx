@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react'
 import { Play, Download, Upload, Settings, Clock, MemoryStick, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useAuth } from '@/context/auth-context'
 import { Label } from '@/components/ui/label'
 
 const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
@@ -37,6 +38,7 @@ const languageTemplates: Record<string, string> = {
 }
 
 export default function RealCompilerInterface() {
+  const { token, isLoadingAuth } = useAuth()
   const [code, setCode] = useState('')
   const [input, setInput] = useState('')
   const [output, setOutput] = useState('')
@@ -68,6 +70,7 @@ export default function RealCompilerInterface() {
   }
 
   const executeCode = async () => {
+    if (!token) { setOutput('Sign in to run code.'); return }
     if (!code.trim()) { alert('Please write some code first!'); return }
     setIsExecuting(true)
     setOutput('')
@@ -75,7 +78,7 @@ export default function RealCompilerInterface() {
     try {
       const response = await fetch(`${API_BASE}/api/compiler/execute`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ code, language: selectedLanguage, input }),
       })
       const result = await response.json()
@@ -94,10 +97,11 @@ export default function RealCompilerInterface() {
   }
 
   const testCompiler = async () => {
+    if (!token) { setOutput('Sign in to test the compiler.'); return }
     try {
       const response = await fetch(`${API_BASE}/api/compiler/test`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ language: selectedLanguage }),
       })
       const result = await response.json()
@@ -142,7 +146,7 @@ export default function RealCompilerInterface() {
           </div>
           <div className="flex items-center gap-3">
             <span className="text-sm text-muted-foreground">{languages.length} languages</span>
-            <Button variant="outline" size="sm" onClick={testCompiler} className="gap-2">
+            <Button variant="outline" size="sm" onClick={testCompiler} disabled={isLoadingAuth || !token} className="gap-2">
               <Settings className="h-3.5 w-3.5" />
               Test Compiler
             </Button>
@@ -197,13 +201,14 @@ export default function RealCompilerInterface() {
               <div className="flex items-center justify-between">
                 <p className="text-sm text-muted-foreground">
                   {languages.find(l => l.id === selectedLanguage)?.name}
+                  {!isLoadingAuth && !token && <span>Sign in to run code.</span>}
                   {executionResult && <span className="ml-3">Last run: {executionResult.execution_time}s</span>}
                 </p>
                 <div className="flex gap-2">
                   <Button variant="outline" size="sm" onClick={() => { setCode(''); setInput(''); setOutput(''); setExecutionResult(null) }}>
                     Clear
                   </Button>
-                  <Button onClick={executeCode} disabled={isExecuting} className="gap-2">
+                  <Button onClick={executeCode} disabled={isExecuting || isLoadingAuth || !token} className="gap-2">
                     {isExecuting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
                     {isExecuting ? 'Executing…' : 'Run Code'}
                   </Button>
