@@ -20,6 +20,13 @@ contract CertificateNFT is ERC721, ERC721URIStorage, Ownable {
     
     mapping(uint256 => Certificate) public certificates;
     mapping(address => uint256[]) public userCertificates;
+    // Prevents minting the same subject twice to the same student
+    mapping(address => mapping(bytes32 => bool)) private _hasSubjectCertificate;
+
+    uint256 public constant MAX_SCORE = 100;
+    uint256 public constant MAX_SUBJECT_LENGTH = 64;
+    uint256 public constant MAX_NAME_LENGTH = 128;
+    uint256 public constant MAX_URI_LENGTH = 512;
     
     event CertificateMinted(
         uint256 indexed tokenId,
@@ -63,6 +70,15 @@ contract CertificateNFT is ERC721, ERC721URIStorage, Ownable {
         string memory studentName,
         uint256 score
     ) public onlyOwner returns (uint256) {
+        require(score <= MAX_SCORE, "Score must be 0-100");
+        require(bytes(subject).length > 0, "Subject required");
+        require(bytes(subject).length <= MAX_SUBJECT_LENGTH, "Subject too long");
+        require(bytes(studentName).length <= MAX_NAME_LENGTH, "Student name too long");
+        require(bytes(_tokenURI).length <= MAX_URI_LENGTH, "Token URI too long");
+        bytes32 subjectKey = keccak256(bytes(subject));
+        require(!_hasSubjectCertificate[to][subjectKey], "Certificate already issued for subject");
+        _hasSubjectCertificate[to][subjectKey] = true;
+
         _tokenIds.increment();
         uint256 newTokenId = _tokenIds.current();
         
