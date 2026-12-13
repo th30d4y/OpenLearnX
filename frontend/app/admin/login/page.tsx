@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { getAdminToken, setAdminToken, clearAdminToken } from "@/lib/admin-auth"
 
 export default function AdminLogin() {
   const [adminToken, setAdminToken] = useState('')
@@ -14,7 +15,7 @@ export default function AdminLogin() {
     
     // Check if already authenticated
     const checkExistingAuth = async () => {
-      const token = localStorage.getItem('admin_token')
+      const token = getAdminToken()
       if (token) {
         try {
           // Verify token with API - no hardcoded secret check
@@ -27,11 +28,11 @@ export default function AdminLogin() {
             return
           } else {
             // Token invalid, remove it
-            localStorage.removeItem('admin_token')
+            clearAdminToken()
           }
         } catch (error) {
           console.error('Token verification failed:', error)
-          localStorage.removeItem('admin_token')
+          clearAdminToken()
         }
       }
     }
@@ -58,9 +59,9 @@ export default function AdminLogin() {
       })
 
       if (testResponse.ok) {
-        localStorage.removeItem('admin_token')
-        localStorage.setItem('admin_token', adminToken)
-        const savedToken = localStorage.getItem('admin_token')
+        clearAdminToken()
+        setAdminToken(adminToken)
+        const savedToken = getAdminToken()
         if (savedToken === adminToken) {
           setTimeout(() => { window.location.href = '/admin' }, 100)
         } else {

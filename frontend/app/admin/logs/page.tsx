@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
+import { getAdminToken, clearAdminToken } from "@/lib/admin-auth"
 
 type AdminLog = {
   id: string
@@ -117,7 +118,7 @@ export default function AdminLogsPage() {
   })
   const [executionPagination, setExecutionPagination] = useState({ page: 1, limit: 50, total: 0, pages: 1 })
 
-  const getToken = () => localStorage.getItem("admin_token")
+  const getToken = getAdminToken
   const headers = () => {
     const token = getToken()
     return {
@@ -134,7 +135,7 @@ export default function AdminLogsPage() {
     }
     const resp = await fetch(`${API_BASE}/api/admin/test`, { headers: headers() })
     if (!resp.ok) {
-      localStorage.removeItem("admin_token")
+      clearAdminToken()
       router.push("/admin/login")
       return false
     }

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowRight, ShieldCheck } from "lucide-react"
+import { getAdminToken, clearAdminToken } from "@/lib/admin-auth"
 
 type DashboardStats = {
   total_courses: number
@@ -55,7 +56,7 @@ export default function AdminDashboardPage() {
   const [alertsCount, setAlertsCount] = useState(0)
   const [charts, setCharts] = useState<DashboardCharts>({ events: [], status_codes: [], methods: [] })
 
-  const getToken = () => localStorage.getItem("admin_token")
+  const getToken = getAdminToken
 
   const headers = () => {
     const token = getToken()
@@ -74,7 +75,7 @@ export default function AdminDashboardPage() {
 
     const resp = await fetch(`${API_BASE}/api/admin/test`, { headers: headers() })
     if (!resp.ok) {
-      localStorage.removeItem("admin_token")
+      clearAdminToken()
       router.push("/admin/login")
       return false
     }

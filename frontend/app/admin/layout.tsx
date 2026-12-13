@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useMemo, useState, type ComponentType } from "react"
 import { BarChart3, BookOpen, Database, FileText, LayoutDashboard, LogOut, Shield, Users } from "lucide-react"
+import { clearAdminToken } from "@/lib/admin-auth"
 
 type NavItem = {
   href: string
@@ -33,7 +34,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [])
 
   const handleLogout = () => {
-    localStorage.removeItem("admin_token")
+    clearAdminToken()
     router.push("/admin/login")
   }
 

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Edit, Plus, Trash2, ListTree } from "lucide-react"
+import { getAdminToken, clearAdminToken } from "@/lib/admin-auth"
 
 type Course = {
   id: string
@@ -46,7 +47,7 @@ export default function AdminCoursesPage() {
   const [editing, setEditing] = useState<Course | null>(null)
   const [managing, setManaging] = useState<Course | null>(null)
 
-  const getToken = () => localStorage.getItem("admin_token")
+  const getToken = getAdminToken
   const headers = () => {
     const token = getToken()
     return {
@@ -63,7 +64,7 @@ export default function AdminCoursesPage() {
     }
     const resp = await fetch(`${API_BASE}/api/admin/test`, { headers: headers() })
     if (!resp.ok) {
-      localStorage.removeItem("admin_token")
+      clearAdminToken()
       router.push("/admin/login")
       return false
     }
@@ -357,7 +358,7 @@ function CourseContentModal({
   })
 
   const adminHeaders = () => {
-    const token = localStorage.getItem("admin_token")
+    const token = getAdminToken()
     return {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
