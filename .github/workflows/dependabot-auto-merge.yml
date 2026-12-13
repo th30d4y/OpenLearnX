@@ -17,10 +17,16 @@ jobs:
         with:
           github-token: "${{ secrets.GITHUB_TOKEN }}"
 
-      - name: Enable auto-merge for patch and minor updates
+      # Runtime dependencies only auto-merge on patch bumps. Minor bumps auto-merge
+      # only for development dependencies and GitHub Actions. Everything else needs
+      # a human. `--auto` merges once the branch's *required* checks pass, so keep
+      # the CI jobs listed as required status checks in branch protection.
+      - name: Enable auto-merge for low-risk updates
         if: >
           steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
-          steps.metadata.outputs.update-type == 'version-update:semver-minor'
+          (steps.metadata.outputs.update-type == 'version-update:semver-minor' &&
+           (steps.metadata.outputs.dependency-type == 'direct:development' ||
+            steps.metadata.outputs.package-ecosystem == 'github_actions'))
         run: gh pr merge --auto --merge "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
