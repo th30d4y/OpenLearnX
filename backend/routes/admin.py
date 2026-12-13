@@ -623,11 +623,31 @@ def get_collection_documents(collection_name):
         return jsonify({"error": "Internal server error"}), 500
 
 
+# Collections the generic admin editor must never write to: audit trails and
+# user records have dedicated, validated endpoints.
+PROTECTED_COLLECTIONS = {
+    "security_logs", "code_execution_events", "coding_logs",
+    "user_activity_events", "users", "auth_nonces",
+}
+
+
+def _writable_collection_error(collection_name):
+    """Return an error response when `collection_name` can't be written generically."""
+    if collection_name in PROTECTED_COLLECTIONS or collection_name.startswith("system."):
+        return jsonify({"error": f"Collection '{collection_name}' is read-only here"}), 403
+    if collection_name not in db.list_collection_names():
+        return jsonify({"error": "Collection not found"}), 404
+    return None
+
+
 @bp.route("/database/collections/<collection_name>", methods=["POST"])
 @admin_required
 def create_collection_document(collection_name):
     """Create a document in a selected collection."""
     try:
+        blocked = _writable_collection_error(collection_name)
+        if blocked:
+            return blocked
         data = _safe_json_payload()
         if not isinstance(data, dict) or len(data) == 0:
             return jsonify({"error": "Request body must be a non-empty JSON object"}), 400
@@ -646,6 +666,9 @@ def create_collection_document(collection_name):
 def update_collection_document(collection_name, doc_id):
     """Update a document in selected collection."""
     try:
+        blocked = _writable_collection_error(collection_name)
+        if blocked:
+            return blocked
         oid = _to_object_id(doc_id)
         if not oid:
             return jsonify({"error": "Invalid document id"}), 400
@@ -671,6 +694,9 @@ def update_collection_document(collection_name, doc_id):
 def delete_collection_document(collection_name, doc_id):
     """Delete a document in selected collection."""
     try:
+        blocked = _writable_collection_error(collection_name)
+        if blocked:
+            return blocked
         oid = _to_object_id(doc_id)
         if not oid:
             return jsonify({"error": "Invalid document id"}), 400
