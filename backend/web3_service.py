@@ -15,6 +15,10 @@ def _raw_transaction(signed_txn):
     return raw if raw is not None else signed_txn.rawTransaction
 
 
+class MintError(Exception):
+    """Raised when a certificate mint fails, with the underlying reason."""
+
+
 class Web3Service:
     def __init__(self, provider_url: str, contract_address: Optional[str] = None):
         self.w3 = Web3(Web3.HTTPProvider(provider_url))
@@ -70,7 +74,7 @@ class Web3Service:
             print(f"Signature verification failed: {e}")
             return False
     
-    def mint_certificate(self, to_address: str, token_uri: str, private_key: str) -> Optional[str]:
+    def mint_certificate(self, to_address: str, token_uri: str, private_key: str) -> str:
         """Mint an NFT certificate using the simple mintCertificate function"""
         if not self.contract:
             raise Exception("Contract not loaded")
@@ -100,18 +104,17 @@ class Web3Service:
             if receipt.status == 1:
                 print(f"Certificate minted successfully. TX: {receipt.transactionHash.hex()}")
                 return receipt.transactionHash.hex()
-            else:
-                print(f"Transaction failed. Status: {receipt.status}")
-                return None
+            raise MintError(f"Mint transaction reverted (status {receipt.status}, tx {receipt.transactionHash.hex()})")
             
+        except MintError:
+            raise
         except Exception as e:
-            print(f"Minting failed: {e}")
-            return None
+            raise MintError(f"Minting failed: {e}") from e
     
     def mint_certificate_with_details(self, to_address: str, token_uri: str, 
                                     subject: str, student_name: str, score: int, 
-                                    private_key: str) -> Optional[str]:
-        """Mint an NFT certificate with detailed information"""
+                                    private_key: str) -> str:
+        """Mint an NFT certificate with detailed information. Returns the tx hash; raises MintError on failure."""
         if not self.contract:
             raise Exception("Contract not loaded")
         
@@ -143,13 +146,12 @@ class Web3Service:
             if receipt.status == 1:
                 print(f"Detailed certificate minted successfully. TX: {receipt.transactionHash.hex()}")
                 return receipt.transactionHash.hex()
-            else:
-                print(f"Transaction failed. Status: {receipt.status}")
-                return None
+            raise MintError(f"Mint transaction reverted (status {receipt.status}, tx {receipt.transactionHash.hex()})")
             
+        except MintError:
+            raise
         except Exception as e:
-            print(f"Detailed minting failed: {e}")
-            return None
+            raise MintError(f"Detailed minting failed: {e}") from e
     
     def get_certificate_details(self, token_id: int) -> Optional[Dict]:
         """Get certificate details by token ID"""
