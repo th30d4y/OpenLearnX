@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { X, Download, Share2, Award, Calendar, User, BookOpen, Wallet, CheckCircle } from "lucide-react"
 import { toast } from "react-hot-toast"
 import { useAuth } from "@/context/auth-context"
@@ -301,8 +302,10 @@ export function CertificateModal({
   }
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+    <Dialog open={isOpen} onOpenChange={open => { if (!open && !loading) handleClose() }}>
+      <DialogContent className="max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl bg-white p-0 dark:bg-gray-900">
+        <DialogTitle className="sr-only">Course certificate</DialogTitle>
+        <DialogDescription className="sr-only">Generate or share your course completion certificate.</DialogDescription>
         {step === "input" && (
           <>
             <div className="px-8 py-6 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
@@ -508,7 +511,7 @@ export function CertificateModal({
             </div>
           </>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

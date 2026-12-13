@@ -8,7 +8,7 @@ import hmac
 from functools import wraps
 import string
 from datetime import datetime, timedelta
-from pymongo import MongoClient
+from utils.database import get_database
 import os
 from activity_logger import log_user_activity, resolve_user_identity
 import logging
@@ -18,9 +18,7 @@ _log = logging.getLogger(__name__)
 bp = Blueprint('exam', __name__)
 
 # MongoDB connection
-mongo_uri = os.getenv('MONGODB_URI', 'mongodb://localhost:27017/')
-client = MongoClient(mongo_uri)
-db = client.openlearnx
+db = get_database()
 
 def get_db():
     """Get database connection"""
@@ -59,9 +57,6 @@ def create_exam():
     """Create a new coding exam"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
     
     try:
@@ -219,9 +214,6 @@ def join_exam():
     """Student joins exam using unique code and their name"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
     
     try:
@@ -363,9 +355,6 @@ def start_exam():
     """Host starts the exam"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
     
     try:
@@ -418,9 +407,6 @@ def submit_solution():
     """Submit coding solution for evaluation - WITH DEBUG LOGGING"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     try:
@@ -703,9 +689,6 @@ def get_leaderboard(exam_code):
     """Get real-time leaderboard visible to all participants"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "GET,OPTIONS")
         return response
     
     try:
@@ -764,9 +747,6 @@ def get_exam_problem(exam_code):
     """Get problem details for participants"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "GET,OPTIONS")
         return response
     
     try:
@@ -807,9 +787,6 @@ def get_host_dashboard(exam_code):
     """Get comprehensive host dashboard data"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "GET,OPTIONS")
         return response
     
     try:
@@ -886,9 +863,6 @@ def get_exam_info(exam_code):
     """Get detailed information about an exam for the host panel"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "GET,OPTIONS")
         return response
     
     try:
@@ -931,9 +905,6 @@ def get_participants(exam_code):
     """Get list of participants for host panel monitoring"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "GET,OPTIONS")
         return response
     
     try:
@@ -968,9 +939,6 @@ def remove_participant():
     """Remove a participant from an exam (host only)"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
     
     try:
@@ -1004,9 +972,6 @@ def stop_exam():
     """Stop an exam early (host only)"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
     
     try:
@@ -1043,9 +1008,6 @@ def upload_question():
     """Host uploads a custom question to their exam"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
     
     try:
@@ -1131,9 +1093,6 @@ def update_duration():
     """Update exam duration (host only, before exam starts)"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
     
     try:
@@ -1186,9 +1145,6 @@ def debug_join_data():
     """Debug what data is actually being received"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     # Echoes raw request bodies; only available when debugging is enabled.

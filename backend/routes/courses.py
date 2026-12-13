@@ -1,7 +1,6 @@
 from flask import Blueprint, jsonify, current_app, request
-from pymongo import MongoClient
+from utils.database import get_database
 from bson import ObjectId
-import os
 from datetime import datetime
 from activity_logger import log_user_activity, resolve_user_identity
 import logging
@@ -10,9 +9,41 @@ _log = logging.getLogger(__name__)
 bp = Blueprint('courses', __name__)
 
 # MongoDB connection
-mongo_uri = os.getenv('MONGODB_URI', 'mongodb://localhost:27017/')
-client = MongoClient(mongo_uri)
-db = client.openlearnx
+db = get_database()
+
+def _find_course(course_id):
+    ids = [course_id]
+    if ObjectId.is_valid(course_id):
+        ids.append(ObjectId(course_id))
+    return db.courses.find_one({"$or": [{"id": course_id}, {"_id": {"$in": ids}}]})
+
+
+def _course_lessons(course_id, course):
+    """Load both embedded lessons and lessons created through the admin API."""
+    ids = list(dict.fromkeys(filter(None, (course_id, course.get("id"), str(course["_id"])))))
+    lessons = [
+        lesson for module in course.get("modules", [])
+        for lesson in module.get("lessons", [])
+    ]
+    lessons.extend(db.lessons.find({"course_id": {"$in": ids}}))
+    by_id = {}
+    for lesson in lessons:
+        lesson_id = lesson.get("lesson_id") or lesson.get("id") or lesson.get("_id")
+        if lesson_id is not None:
+            by_id[str(lesson_id)] = lesson
+    return by_id
+
+
+def _lesson_progress(lessons, completed):
+    completed_ids = {str(value) for value in completed}
+    return [
+        lesson_id for lesson_id, lesson in lessons.items()
+        if completed_ids.intersection(
+            str(value) for value in (lesson_id, lesson.get("_id"), lesson.get("id"), lesson.get("lesson_id"))
+            if value is not None
+        )
+    ]
+
 
 def _page_args(default=100, maximum=500):
     """Read ?limit= and ?skip= with sane bounds."""
@@ -30,8 +61,15 @@ def list_courses():
     """Get all courses - DYNAMIC from database"""
     try:
         limit, skip = _page_args()
-        total_courses = db.courses.count_documents({})
-        courses = list(db.courses.find({}).skip(skip).limit(limit))
+        difficulty = request.args.get("difficulty", "").strip().lower()
+        if difficulty and difficulty not in ("beginner", "intermediate", "advanced"):
+            return jsonify({"error": "Unsupported course difficulty"}), 400
+        filters = {}
+        if difficulty:
+            value = {"$regex": f"^{difficulty}$", "$options": "i"}
+            filters["$or"] = [{"difficulty": value}, {"level": value}]
+        total_courses = db.courses.count_documents(filters)
+        courses = list(db.courses.find(filters).sort("_id", 1).skip(skip).limit(limit))
         
         course_list = []
         for course in courses:
@@ -107,12 +145,7 @@ def get_course_modules(course_id):
     try:
         modules = list(db.modules.find({"course_id": course_id}).sort("order", 1))
         if not modules:
-            course = db.courses.find_one({"id": course_id})
-            if not course:
-                try:
-                    course = db.courses.find_one({"_id": ObjectId(course_id)})
-                except Exception:
-                    course = None
+            course = _find_course(course_id)
             if course:
                 embedded = course.get("modules", [])
                 for module in embedded:
@@ -147,32 +180,18 @@ def get_public_module_lessons(module_id):
 def get_lesson(course_id, lesson_id):
     """Get specific lesson content - DYNAMIC"""
     try:
-        # Find course with either format
-        course = None
-        course = db.courses.find_one({"_id": course_id})
-        if not course:
-            try:
-                course = db.courses.find_one({"_id": ObjectId(course_id)})
-            except Exception:
-                pass
-        if not course:
-            course = db.courses.find_one({"id": course_id})
-        
+        course = _find_course(course_id)
         if not course:
             return jsonify({"error": "Course not found"}), 404
-        
-        # Search for lesson in embedded modules structure
-        for module in course.get("modules", []):
-            for lesson in module.get("lessons", []):
-                if lesson.get("lesson_id") == lesson_id or lesson.get("id") == lesson_id:
-                    return jsonify(lesson)
-        
-        # Fallback: check lessons collection
-        lesson = db.lessons.find_one({"id": lesson_id, "course_id": course_id})
-        if lesson:
-            lesson["_id"] = str(lesson.get("_id", ""))
+        lessons = _course_lessons(course_id, course)
+        matches = _lesson_progress(lessons, [lesson_id])
+        if matches:
+            lesson = dict(lessons[matches[0]])
+            if "_id" in lesson:
+                lesson["_id"] = str(lesson["_id"])
+            lesson.setdefault("id", matches[0])
             return jsonify(lesson)
-        
+
         return jsonify({"error": "Lesson not found"}), 404
     except Exception as e:
         print(f"Error in get_lesson: {e}")
@@ -189,31 +208,16 @@ def mark_lesson_complete(course_id, lesson_id):
             return jsonify({"success": False, "error": "Authentication required"}), 401
 
         if user_id:
-            # Find course with new or old format
-            course = db.courses.find_one({"_id": course_id}, {"title": 1})
+            course = _find_course(course_id)
             if not course:
-                try:
-                    course = db.courses.find_one({"_id": ObjectId(course_id)}, {"title": 1})
-                except Exception:
-                    pass
-            if not course:
-                course = db.courses.find_one({"id": course_id}, {"title": 1})
-            
-            course = course or {}
-            
-            # Find lesson title from embedded structure or lessons collection
-            lesson_title = lesson_id
-            course_full = None
-            if course:
-                course_full = db.courses.find_one({"_id": course.get("_id")})
-            
-            if course_full:
-                for module in course_full.get("modules", []):
-                    for lesson in module.get("lessons", []):
-                        if lesson.get("lesson_id") == lesson_id or lesson.get("id") == lesson_id:
-                            lesson_title = lesson.get("title", lesson_id)
-                            break
-            
+                return jsonify({"success": False, "error": "Course not found"}), 404
+            lessons = _course_lessons(course_id, course)
+            matches = _lesson_progress(lessons, [lesson_id])
+            if not matches:
+                return jsonify({"success": False, "error": "Lesson not found in this course"}), 404
+            lesson_id = matches[0]
+            lesson_title = lessons[lesson_id].get("title", lesson_id)
+
             db.user_courses.update_one(
                 {"user_id": user_id, "course_id": course_id},
                 {
@@ -227,18 +231,10 @@ def mark_lesson_complete(course_id, lesson_id):
                 upsert=True,
             )
 
-            # Only mark the whole course complete once every lesson is done.
-            total_lessons = 0
-            if course_full:
-                total_lessons = sum(
-                    len(m.get("lessons", [])) for m in course_full.get("modules", [])
-                )
-            if not total_lessons:
-                total_lessons = db.lessons.count_documents({"course_id": course_id})
             progress = db.user_courses.find_one(
                 {"user_id": user_id, "course_id": course_id}, {"lessons_completed": 1}
             ) or {}
-            if total_lessons and len(progress.get("lessons_completed", [])) >= total_lessons:
+            if lessons and len(_lesson_progress(lessons, progress.get("lessons_completed", []))) == len(lessons):
                 db.user_courses.update_one(
                     {"user_id": user_id, "course_id": course_id, "completed": {"$ne": True}},
                     {"$set": {"completed": True, "completed_at": datetime.utcnow()}},
@@ -397,14 +393,12 @@ def get_course_progress(course_id):
             return jsonify({"success": False, "error": "Authentication required"}), 401
 
         record = db.user_courses.find_one({"user_id": user_id, "course_id": course_id}) or {}
-        completed = record.get("lessons_completed", [])
-
-        total_lessons = 0
-        course = db.courses.find_one({"id": course_id}) or db.courses.find_one({"_id": course_id})
-        if course:
-            total_lessons = sum(len(m.get("lessons", [])) for m in course.get("modules", []))
-        if not total_lessons:
-            total_lessons = db.lessons.count_documents({"course_id": course_id})
+        course = _find_course(course_id)
+        if not course:
+            return jsonify({"success": False, "error": "Course not found"}), 404
+        lessons = _course_lessons(course_id, course)
+        completed = _lesson_progress(lessons, record.get("lessons_completed", []))
+        total_lessons = len(lessons)
 
         percentage = min(100, round(len(completed) / total_lessons * 100)) if total_lessons else 0
         last = record.get("last_activity_at")
