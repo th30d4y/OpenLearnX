@@ -749,83 +749,18 @@ except Exception as e:
 # This eliminates conflicts and async event loop issues
 # ===================================================================
 
-# ✅ ADD WALLET AUTHENTICATION ENDPOINT (Keep this in main app)
+# Legacy alias kept for older clients. It used to run its own signature check without a
+# server-issued nonce (replayable), skip account-status checks and mint a different token
+# shape. It now delegates to the single hardened implementation behind POST /api/auth/verify.
 @app.route('/api/auth/wallet-login', methods=['POST', 'OPTIONS'])
 def wallet_login():
-    """Authenticate user with wallet signature.
+    """Deprecated alias for POST /api/auth/verify.
 
-    GHSA-6jh7-q9mf-9p28: the previous implementation called a stub that
-    returned True unconditionally. This endpoint now performs real
-    ecrecover-based signature verification using the same approach as
-    POST /api/auth/verify (routes/auth.py).
-
-    Expected request body:
-        address   — the wallet address claiming ownership
-        signature — the hex signature produced by MetaMask personal_sign
-        message   — the original plaintext that was signed
+    Accepts the legacy `address` field as well as `wallet_address`; the signed message must
+    carry a nonce issued by GET /api/auth/nonce, which is consumed on use.
     """
-    if request.method == "OPTIONS":
-        return jsonify({'status': 'ok'})
-
-    try:
-        data = request.get_json(silent=True) or {}
-        address = (data.get('address') or '').strip()
-        signature = (data.get('signature') or '').strip()
-        message = (data.get('message') or '').strip()
-
-        if not address or not signature or not message:
-            return jsonify({"error": "address, signature, and message are required"}), 400
-
-        # Cryptographic signature verification — recover the signer address
-        # from the EIP-191 personal_sign hash and compare to the claimed address.
-        try:
-            from eth_account.messages import encode_defunct
-            from web3 import Web3 as _Web3
-            msg_hash = encode_defunct(text=message)
-            recovered = _Web3().eth.account.recover_message(msg_hash, signature=signature)
-            if recovered.lower() != address.lower():
-                logger.warning(f"Wallet login: signature mismatch — claimed {address}, recovered {recovered}")
-                return jsonify({"error": "Invalid signature"}), 401
-        except Exception as e:
-            logger.error(f"Wallet login: signature verification error: {e}")
-            return jsonify({"error": "Invalid signature"}), 401
-
-        db = get_db()
-        if db is None:
-            return jsonify({"error": "Database connection failed"}), 500
-
-        user = db.users.find_one({"wallet_address": address})
-        if user is None:
-            user_id = str(uuid.uuid4())
-            db.users.insert_one({
-                "user_id": user_id,
-                "wallet_address": address,
-                "login_method": "wallet",
-                "created_at": datetime.now().isoformat(),
-                "last_login": datetime.now().isoformat(),
-            })
-        else:
-            user_id = user['user_id']
-            db.users.update_one(
-                {"wallet_address": address},
-                {"$set": {"last_login": datetime.now().isoformat()}}
-            )
-
-        token = create_access_token(identity=user_id)
-        return jsonify({
-            "success": True,
-            "message": "Wallet authentication successful",
-            "token": token,
-            "user": {
-                "user_id": user_id,
-                "wallet_address": address,
-                "login_method": "wallet",
-            },
-        })
-
-    except Exception as e:
-        logger.error(f"Wallet login error: {e}")
-        return jsonify({"error": "Authentication failed"}), 500
+    from routes.auth import verify_signature
+    return verify_signature()
 
 # ===================================================================
 # ✅ HEALTH ENDPOINTS

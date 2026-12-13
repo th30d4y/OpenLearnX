@@ -93,7 +93,7 @@ def verify_signature():
     
     try:
         data = request.get_json(silent=True) or {}
-        wallet_address = data.get('wallet_address')
+        wallet_address = data.get('wallet_address') or data.get('address')
         signature = data.get('signature')
         message = data.get('message')
         
