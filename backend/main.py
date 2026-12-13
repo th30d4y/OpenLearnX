@@ -160,10 +160,11 @@ def get_dev_fallback_secret(name: str) -> str:
     """
     Generate a persistent random secret for development use only.
 
-    The secret is kept in a per-user directory (~/.openlearnx, mode 0700) instead of a
-    predictable path in the shared temp directory. On POSIX systems an existing file is
-    only trusted if it is a regular file owned by the current user that is not accessible
-    by group/others; otherwise a fresh in-memory secret is used for this run.
+    Delegates to utils.dev_secrets, the single shared implementation.
+    Existing files at the predictable path are only reused when they are
+    owned by the current user and not group/world accessible; rejected
+    files fall back to a secure shared location, and an actionable error
+    is raised if no shared secret can be established.
 
     Args:
         name: Unique identifier for this secret (used in filename)
@@ -175,39 +176,8 @@ def get_dev_fallback_secret(name: str) -> str:
         These secrets are for development only. In production, always set proper
         secrets via environment variables.
     """
-    import stat
-    secret_dir = os.path.join(os.path.expanduser('~'), '.openlearnx')
-    secret_file = os.path.join(secret_dir, f'dev_{name}')
-    has_posix_owner = hasattr(os, 'getuid')
-    try:
-        os.makedirs(secret_dir, mode=0o700, exist_ok=True)
-        if has_posix_owner:
-            dir_stat = os.lstat(secret_dir)
-            if (not stat.S_ISDIR(dir_stat.st_mode) or dir_stat.st_uid != os.getuid()
-                    or dir_stat.st_mode & 0o077):
-                raise PermissionError("unsafe secret directory")
-        if os.path.lexists(secret_file):
-            file_stat = os.lstat(secret_file)
-            if not stat.S_ISREG(file_stat.st_mode):
-                raise PermissionError("secret path is not a regular file")
-            if has_posix_owner and (file_stat.st_uid != os.getuid() or file_stat.st_mode & 0o077):
-                raise PermissionError("secret file has unsafe owner or permissions")
-            with open(secret_file, 'r') as f:
-                existing = f.read().strip()
-            if len(existing) >= 32:
-                return existing
-    except Exception:
-        # Unsafe or unreadable location: do not reuse or overwrite anything there.
-        return os.urandom(32).hex()
-    # Generate new secret and persist it (0600 from the start, never follow an existing file)
-    new_secret = os.urandom(32).hex()
-    try:
-        fd = os.open(secret_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, stat.S_IRUSR | stat.S_IWUSR)
-        with os.fdopen(fd, 'w') as f:
-            f.write(new_secret)
-    except Exception:
-        pass  # If we can't persist, just return the generated secret
-    return new_secret
+    from utils.dev_secrets import get_dev_fallback_secret as _get_dev_fallback_secret
+    return _get_dev_fallback_secret(name)
 
 # Validate required secrets at startup
 try:
