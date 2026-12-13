@@ -1,10 +1,19 @@
-import tensorflow as tf
 import pickle
 import json
 import numpy as np
 import random
 import os
-from tensorflow.keras.preprocessing.sequence import pad_sequences
+
+# TensorFlow and the model artifacts are optional: without them the service
+# falls back to the bundled question bank instead of failing at import time.
+try:
+    import tensorflow as tf
+    from tensorflow.keras.preprocessing.sequence import pad_sequences
+    TENSORFLOW_AVAILABLE = True
+except ImportError:
+    tf = None
+    pad_sequences = None
+    TENSORFLOW_AVAILABLE = False
 from datetime import datetime
 from bson import ObjectId
 
@@ -24,7 +33,7 @@ class AdaptiveQuizMasterLLM:
             label_encoder_file = f'{models_path}label_encoder.pickle'
             data_file = f'{models_path}processed_commonsenseqa_data.json'
             
-            if all(os.path.exists(f) for f in [model_file, tokenizer_file, label_encoder_file, data_file]):
+            if TENSORFLOW_AVAILABLE and all(os.path.exists(f) for f in [model_file, tokenizer_file, label_encoder_file, data_file]):
                 # Load model with compatibility handling
                 try:
                     self.model = tf.keras.models.load_model(model_file)
