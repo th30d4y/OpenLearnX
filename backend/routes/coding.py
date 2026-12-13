@@ -173,9 +173,10 @@ def submit_coding_test():
         data = request.json
         code = data.get('code')
         problem_id = data.get('problem_id')
+        language = (data.get('language') or 'python').lower()
         
         # Validate against test cases
-        test_result = validate_test_submission(code, problem_id)
+        test_result = validate_test_submission(code, problem_id, language)
         
         # Store submission
         submission_id = store_submission(
@@ -312,7 +313,7 @@ def run_test_case(code, language, test_case):
         'error': '' if passed else f"expected '{expected}', got '{output}'",
     }
 
-def validate_test_submission(code, problem_id):
+def validate_test_submission(code, problem_id, language='python'):
     """Validate code against predefined test cases"""
     # Load test cases for the problem
     test_cases = get_problem_test_cases(problem_id)
@@ -322,7 +323,7 @@ def validate_test_submission(code, problem_id):
     feedback = []
     
     for i, test_case in enumerate(test_cases):
-        result = run_test_case(code, 'python', test_case)
+        result = run_test_case(code, language, test_case)
         if result['passed']:
             passed += 1
             feedback.append(f"Test {i+1}: ✅ Passed")
