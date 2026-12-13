@@ -1,5 +1,6 @@
 from flask import Blueprint, request, jsonify, session, current_app
 import uuid
+import logging
 import random
 import secrets
 import hashlib
@@ -13,6 +14,7 @@ from activity_logger import log_user_activity, resolve_user_identity
 import logging
 _log = logging.getLogger(__name__)
 
+_log = logging.getLogger(__name__)
 bp = Blueprint('exam', __name__)
 
 # MongoDB connection
@@ -662,6 +664,39 @@ def submit_solution():
             "success": False, 
             "error": "Server error while submitting the solution"
         }), 500
+
+@bp.route("/report-violation", methods=["POST", "OPTIONS"])
+def report_violation():
+    """Record a client-detected proctoring violation (focus loss, devtools, ...)."""
+    if request.method == "OPTIONS":
+        return jsonify({'status': 'ok'})
+    try:
+        data = request.get_json(silent=True) or {}
+        exam_code = str(data.get('exam_code') or '').upper().strip()
+        username = str(data.get('username') or '').strip()
+        session_id = str(data.get('session_id') or '')
+        kind = str(data.get('type') or 'unknown')[:40]
+
+        exam = db.exams.find_one({"exam_code": exam_code})
+        participant = next((p for p in (exam or {}).get('participants', []) if p.get('name') == username), None)
+        if not participant or not session_id or session_id != participant.get('session_id'):
+            return jsonify({"success": False, "error": "Invalid session for this participant"}), 403
+
+        db.exam_violations.insert_one({
+            "exam_code": exam_code,
+            "username": username,
+            "type": kind,
+            "detail": str(data.get('detail') or '')[:200],
+            "reported_at": datetime.now(),
+        })
+        db.exams.update_one(
+            {"exam_code": exam_code, "participants.name": username},
+            {"$inc": {"participants.$.violations": 1}}
+        )
+        return jsonify({"success": True})
+    except Exception:
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 @bp.route("/leaderboard/<exam_code>", methods=["GET", "OPTIONS"])
 def get_leaderboard(exam_code):
