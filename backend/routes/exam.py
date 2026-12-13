@@ -2,6 +2,8 @@ from flask import Blueprint, request, jsonify, session, current_app
 import uuid
 import random
 import secrets
+import hashlib
+import hmac
 import string
 from datetime import datetime, timedelta
 from pymongo import MongoClient
@@ -672,9 +674,23 @@ def get_exam_problem(exam_code):
         if not exam:
             return jsonify({"error": "Exam not found"}), 404
         
+        # Never expose expected outputs; hide the problem until the exam starts
+        # unless the caller is the host.
+        problem = dict(exam.get('problem', {}) or {})
+        token = request.headers.get("X-Host-Token", "")
+        stored = exam.get("host_token_hash")
+        is_host = bool(token and stored and hmac.compare_digest(stored, hashlib.sha256(token.encode("utf-8")).hexdigest()))
+        if exam.get('status') == 'waiting' and not is_host:
+            problem = {k: problem[k] for k in ('title',) if k in problem}
+        else:
+            problem['test_cases'] = [
+                {k: tc.get(k) for k in ('input', 'description') if k in tc}
+                for tc in problem.get('test_cases', []) if isinstance(tc, dict)
+            ]
+
         return jsonify({
             "success": True,
-            "problem": exam.get('problem', {}),
+            "problem": problem,
             "exam_info": {
                 "title": exam['title'],
                 "status": exam['status'],
