@@ -236,8 +236,11 @@ export default function EnhancedHostPanel() {
     fetchLeaderboard()
     
     // Poll leaderboard every 3 seconds for real-time updates
-    const interval = setInterval(fetchLeaderboard, 3000)
-    return () => clearInterval(interval)
+    // Skip polling while the tab is hidden; refresh immediately when it becomes visible
+    const interval = setInterval(() => { if (!document.hidden) fetchLeaderboard() }, 3000)
+    const onVisible = () => { if (!document.hidden) fetchLeaderboard() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { clearInterval(interval); document.removeEventListener('visibilitychange', onVisible) }
   }, [examCode])
 
   /* ---------- Enhanced Question Upload ---------- */
