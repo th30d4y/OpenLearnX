@@ -778,12 +778,20 @@ def get_user_certificates(user_id):
     
     try:
         auth_header = request.headers.get('Authorization', '')
-        if auth_header.startswith('Bearer '):
-            token = auth_header.replace('Bearer ', '')
-            token_user_id, wallet_address = get_user_from_token(token)
-            
-            if token_user_id and token_user_id != user_id:
-                return jsonify({"error": "Unauthorized - can only view your own certificates"}), 403
+        if not auth_header.startswith('Bearer '):
+            return jsonify({"error": "Authentication required"}), 401
+
+        token_user_id, token_wallet = get_user_from_token(auth_header[len('Bearer '):].strip())
+        if not token_user_id and not token_wallet:
+            return jsonify({"error": "Invalid or expired token"}), 401
+
+        requested = str(user_id).strip()
+        owns = (
+            (token_user_id and str(token_user_id) == requested)
+            or (token_wallet and str(token_wallet).lower() == requested.lower())
+        )
+        if not owns:
+            return jsonify({"error": "Unauthorized - can only view your own certificates"}), 403
         
         db = create_isolated_mongodb_connection()
         if db is None:
