@@ -11,6 +11,7 @@ import hashlib
 import random
 import threading
 from bson import ObjectId
+from routes.admin import admin_required
 
 bp = Blueprint('certificate', __name__)
 
@@ -853,14 +854,26 @@ def get_user_certificates(user_id):
         return jsonify({"error": "Failed to retrieve certificates"}), 500
 
 @bp.route('/list-all', methods=['GET'])
+@admin_required
 def list_all_certificates():
-    """List all certificates"""
+    """List certificates (admin only, paginated)"""
     try:
         db = create_isolated_mongodb_connection()
         if db is None:
             return jsonify({"error": "Database connection failed"}), 500
-        
-        certificates = list(db.certificates.find({}, {"_id": 0}).sort("created_at", -1))
+
+        try:
+            page = max(int(request.args.get('page', 1)), 1)
+            limit = min(max(int(request.args.get('limit', 50)), 1), 200)
+        except ValueError:
+            return jsonify({"error": "page and limit must be integers"}), 400
+
+        certificates = list(
+            db.certificates.find({}, {"_id": 0, "encrypted_wallet_id": 0})
+            .sort("created_at", -1)
+            .skip((page - 1) * limit)
+            .limit(limit)
+        )
         
         # Process each certificate to ensure proper name display
         processed_certificates = []
@@ -894,7 +907,9 @@ def list_all_certificates():
             "success": True,
             "certificates": processed_certificates,
             "count": len(processed_certificates),
-            "message": f"Found {len(processed_certificates)} certificates with user-specific unique IDs"
+            "page": page,
+            "limit": limit,
+            "message": f"Found {len(processed_certificates)} certificates"
         })
         
     except Exception as e:
