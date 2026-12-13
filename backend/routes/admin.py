@@ -13,6 +13,7 @@ import csv
 import io
 from werkzeug.security import generate_password_hash
 from activity_logger import log_user_activity
+from utils.rate_limit import too_many, is_blocked, client_ip
 
 bp = Blueprint('admin', __name__)
 
@@ -118,6 +119,8 @@ def admin_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
         try:
+            if is_blocked(f"admin-auth-fail:{client_ip()}", 10, 300):
+                return jsonify({"error": "Too many failed attempts, try again later"}), 429
             auth_header = request.headers.get('Authorization')
             if not auth_header:
                 print("❌ No Authorization header")
@@ -146,6 +149,9 @@ def admin_required(f):
             
             print("❌ Token mismatch")
             _admin_log("admin_auth_failed", "token_mismatch", status_code=401, severity="warning")
+            # Throttle repeated bad tokens from one client
+            if too_many(f"admin-auth-fail:{client_ip()}", 10, 300):
+                return jsonify({"error": "Too many failed attempts, try again later"}), 429
             return jsonify({"error": "Invalid admin token"}), 401
             
         except Exception as e:

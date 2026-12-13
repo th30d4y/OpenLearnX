@@ -9,6 +9,7 @@ import logging
 from eth_account.messages import encode_defunct
 from web3 import Web3
 from activity_logger import log_user_activity
+from utils.rate_limit import rate_limit
 
 bp = Blueprint('auth', __name__)
 logger = logging.getLogger(__name__)
@@ -46,6 +47,7 @@ if not JWT_SECRET:
         JWT_SECRET = _generate_and_store_secret()
 
 @bp.route('/nonce', methods=['POST', 'OPTIONS'])
+@rate_limit(20, 60, 'auth-nonce')
 def get_nonce():
     """Generate nonce for MetaMask authentication"""
     if request.method == "OPTIONS":
@@ -85,6 +87,7 @@ def get_nonce():
         }), 500
 
 @bp.route('/verify', methods=['POST', 'OPTIONS'])
+@rate_limit(10, 60, 'auth-verify')
 def verify_signature():
     """Verify MetaMask signature and authenticate user"""
     if request.method == "OPTIONS":
@@ -227,6 +230,7 @@ def verify_signature():
         }), 500
 
 @bp.route('/register', methods=['POST', 'OPTIONS'])
+@rate_limit(10, 60, 'auth-register')
 def register():
     """Register a new user with email and password"""
     if request.method == "OPTIONS":
@@ -341,6 +345,7 @@ def register():
         }), 500
 
 @bp.route('/login', methods=['POST', 'OPTIONS'])
+@rate_limit(10, 60, 'auth-login')
 def login():
     """Login with email and password"""
     if request.method == "OPTIONS":
