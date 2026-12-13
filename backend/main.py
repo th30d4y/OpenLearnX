@@ -158,34 +158,49 @@ def get_required_secret(env_var: str, description: str) -> str:
 def get_dev_fallback_secret(name: str) -> str:
     """
     Generate a persistent random secret for development use only.
-    
-    Stores the secret in a file in the system temp directory to persist across restarts.
-    Files are created with restrictive permissions (0600) to limit access.
-    
+
+    The secret is kept in a per-user directory (~/.openlearnx, mode 0700) instead of a
+    predictable path in the shared temp directory. On POSIX systems an existing file is
+    only trusted if it is a regular file owned by the current user that is not accessible
+    by group/others; otherwise a fresh in-memory secret is used for this run.
+
     Args:
         name: Unique identifier for this secret (used in filename)
-        
+
     Returns:
         A 64-character hex string (32 bytes of randomness)
-        
+
     Security Note:
-        These secrets are stored in temp files and should only be used for development.
-        In production, always set proper secrets via environment variables.
+        These secrets are for development only. In production, always set proper
+        secrets via environment variables.
     """
-    import tempfile
     import stat
-    secret_file = os.path.join(tempfile.gettempdir(), f'.openlearnx_dev_{name}')
+    secret_dir = os.path.join(os.path.expanduser('~'), '.openlearnx')
+    secret_file = os.path.join(secret_dir, f'dev_{name}')
+    has_posix_owner = hasattr(os, 'getuid')
     try:
-        if os.path.exists(secret_file):
+        os.makedirs(secret_dir, mode=0o700, exist_ok=True)
+        if has_posix_owner:
+            dir_stat = os.lstat(secret_dir)
+            if (not stat.S_ISDIR(dir_stat.st_mode) or dir_stat.st_uid != os.getuid()
+                    or dir_stat.st_mode & 0o077):
+                raise PermissionError("unsafe secret directory")
+        if os.path.lexists(secret_file):
+            file_stat = os.lstat(secret_file)
+            if not stat.S_ISREG(file_stat.st_mode):
+                raise PermissionError("secret path is not a regular file")
+            if has_posix_owner and (file_stat.st_uid != os.getuid() or file_stat.st_mode & 0o077):
+                raise PermissionError("secret file has unsafe owner or permissions")
             with open(secret_file, 'r') as f:
-                return f.read().strip()
+                existing = f.read().strip()
+            if len(existing) >= 32:
+                return existing
     except Exception:
-        pass
-    # Generate new secret and persist it
+        # Unsafe or unreadable location: do not reuse or overwrite anything there.
+        return os.urandom(32).hex()
+    # Generate new secret and persist it (0600 from the start, never follow an existing file)
     new_secret = os.urandom(32).hex()
     try:
-        # Create with 0600 from the start (no window with the default umask) and
-        # O_EXCL so an existing file or symlink at this predictable path is never reused.
         fd = os.open(secret_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, stat.S_IRUSR | stat.S_IWUSR)
         with os.fdopen(fd, 'w') as f:
             f.write(new_secret)
