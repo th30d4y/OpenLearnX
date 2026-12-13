@@ -1,3 +1,4 @@
+import html
 from flask import Blueprint, request, jsonify, current_app
 from datetime import datetime
 import jwt
@@ -932,7 +933,9 @@ def download_certificate(certificate_id):
         certificate_html = generate_certificate_html(certificate)
         
         return certificate_html, 200, {
-            'Content-Type': 'text/html',
+            'Content-Type': 'text/html; charset=utf-8',
+            'X-Content-Type-Options': 'nosniff',
+            'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; sandbox",
             'Content-Disposition': f'attachment; filename="Certificate_{certificate["certificate_id"]}.html"'
         }
         
@@ -992,6 +995,14 @@ def generate_certificate_html(certificate):
     wallet_address = certificate.get('wallet_address', 'N/A')
     user_id = certificate.get('user_id', 'N/A')
     
+    student_name = html.escape(str(student_name))
+    instructor_name = html.escape(str(instructor_name))
+    wallet_address = html.escape(str(wallet_address))
+    user_id = html.escape(str(user_id))
+    certificate_id = html.escape(str(certificate.get('certificate_id', '')))
+    course_title = html.escape(str(certificate.get('course_title', '')))
+    blockchain_hash = html.escape(str(certificate.get('blockchain_hash') or ''))
+
     return f"""
     <!DOCTYPE html>
     <html>
@@ -1106,7 +1117,7 @@ def generate_certificate_html(certificate):
                     </div>
                     <div>
                         <strong>Certificate ID:</strong><br>
-                        <span style="font-family: monospace; color: #6b7280;">{certificate['certificate_id']}</span>
+                        <span style="font-family: monospace; color: #6b7280;">{certificate_id}</span>
                     </div>
                 </div>
                 <div style="margin-top: 15px;">
@@ -1116,7 +1127,7 @@ def generate_certificate_html(certificate):
             </div>
             
             <div style="font-size: 18px; color: #6b7280; margin-bottom: 20px;">has successfully completed the course</div>
-            <div class="course-title">"{certificate['course_title']}"</div>
+            <div class="course-title">"{course_title}"</div>
             
             <div style="font-size: 16px; color: #374151; margin: 20px 0;">
                 ✅ Completed on: {datetime.fromisoformat(certificate['completion_date']).strftime('%B %d, %Y')}
@@ -1129,10 +1140,10 @@ def generate_certificate_html(certificate):
             </div>
             
             <div class="cert-id">
-                <strong>User-Specific Certificate ID: {certificate['certificate_id']}</strong><br>
+                <strong>User-Specific Certificate ID: {certificate_id}</strong><br>
                 OpenLearnX Learning Platform<br>
                 <span style="color: #7c3aed;">🔒 Blockchain Verified • User-Specific Unique ID</span>
-                {f'<br><small>Blockchain Hash: {certificate.get("blockchain_hash", "")}</small>' if certificate.get('blockchain_hash') else ''}
+                {f'<br><small>Blockchain Hash: {blockchain_hash}</small>' if blockchain_hash else ''}
             </div>
         </div>
     </body>

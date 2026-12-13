@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { X, Download, Share2, Award, Calendar, User, BookOpen, Wallet, CheckCircle } from "lucide-react"
 import { toast } from "react-hot-toast"
 import { useAuth } from "@/context/auth-context"
+import { escapeHtml } from "@/lib/escape-html"
 
 const API_BASE = backendBaseUrl
 
@@ -119,7 +120,7 @@ export function CertificateModal({
         <!DOCTYPE html>
         <html>
         <head>
-          <title>Certificate - ${certificate.user_name}</title>
+          <title>Certificate - ${escapeHtml(certificate.user_name)}</title>
           <meta charset="UTF-8">
           <style>
             @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter:wght@400;500;600&display=swap');
@@ -221,13 +222,13 @@ export function CertificateModal({
             <div style="font-size: 48px; margin-bottom: 12px;">🏅</div>
             <h1 class="title">Certificate of Completion</h1>
             <div style="font-size: 16px; color: #64748b; margin-bottom: 28px;">This is to certify that</div>
-            <div class="student-name">${certificate.user_name}</div>
+            <div class="student-name">${escapeHtml(certificate.user_name)}</div>
             <div class="wallet-container">
               <div style="font-size: 14px; color: #374151; margin-bottom: 8px; font-weight: 600;">Blockchain Wallet Address</div>
-              <div class="wallet-address">${certificate.wallet_address}</div>
+              <div class="wallet-address">${escapeHtml(certificate.wallet_address)}</div>
             </div>
             <div style="font-size: 16px; color: #64748b; margin-bottom: 18px;">has successfully completed the course</div>
-            <div class="course-title">"${certificate.course_title}"</div>
+            <div class="course-title">"${escapeHtml(certificate.course_title)}"</div>
             <div class="date">Completed on: ${new Date(certificate.completion_date).toLocaleDateString("en-US", {
               year: "numeric",
               month: "long",
@@ -235,11 +236,11 @@ export function CertificateModal({
             })}</div>
             <div class="mentor-section">
               <div style="width: 200px; height: 2px; background: #6b7280; margin: 0 auto 10px auto;"></div>
-              <div class="mentor-name">${certificate.mentor_name}</div>
+              <div class="mentor-name">${escapeHtml(certificate.mentor_name)}</div>
               <div style="font-size: 14px; color: #6b7280; margin-top: 5px;">Course Instructor</div>
             </div>
             <div class="cert-id">
-              <strong>Certificate ID: ${certificate.certificate_id}</strong><br>
+              <strong>Certificate ID: ${escapeHtml(certificate.certificate_id)}</strong><br>
               OpenLearnX Learning Platform<br>
               <span style="color: #7c3aed;">Blockchain Verified Completion</span>
             </div>
