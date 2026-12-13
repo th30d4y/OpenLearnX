@@ -607,6 +607,21 @@ def submit_answer(session_id):
 # ✅ AI QUESTION GENERATION - IMPROVED VERSION
 # ===================================================================
 
+def _question_key(question):
+    text = question.get("question_text") or question.get("question")
+    return " ".join(text.casefold().split()) if isinstance(text, str) else ""
+
+
+def _unique_questions(questions, seen):
+    unique = []
+    for question in questions:
+        key = _question_key(question)
+        if key and key not in seen:
+            seen.add(key)
+            unique.append(question)
+    return unique
+
+
 @bp.route('/generate-ai', methods=['POST', 'OPTIONS'])
 def generate_ai_quiz():
     """Generate a traditional quiz directly using AI"""
@@ -636,6 +651,9 @@ def generate_ai_quiz():
             num_questions=num_questions
         )
 
+        unique = _unique_questions(generated_data.get("questions", []), set())
+        if not unique:
+            return jsonify({"success": False, "error": "No unique questions were generated"}), 422
         # Save to database
         db = get_db()
         quiz_result = db.quizzes.insert_one({
@@ -643,9 +661,9 @@ def generate_ai_quiz():
             "title": generated_data.get('title', f"AI Quiz - {topic}"),
             "description": generated_data.get('description', ''),
             "difficulty": difficulty,
-            "questions": generated_data.get('questions', []),
+            "questions": unique,
             "created_at": datetime.now().isoformat(),
-            "total_points": len(generated_data.get('questions', [])) * 10,
+            "total_points": len(unique) * 10,
             "generated_by": "AI",
             "topic": topic
         })
@@ -701,6 +719,8 @@ def generate_ai_questions(room_code):
                 "error": "Cannot add questions after quiz started"
             }), 400
 
+        existing_questions = room.get("questions", [])
+        seen = {_question_key(question) for question in existing_questions}
         generated_questions = []
 
         # ✅ IMPROVED: Generate questions for each difficulty level with better filtering
@@ -739,9 +759,11 @@ def generate_ai_questions(room_code):
 
             print(f"📋 After topic filtering: {len(difficulty_questions)} {difficulty} questions available")
 
-            # Select random questions (up to the requested count)
-            selected = random.sample(difficulty_questions, min(count, len(difficulty_questions))) if difficulty_questions else []
-            
+            random.shuffle(difficulty_questions)
+            available = _unique_questions(difficulty_questions, set(seen))
+            selected = available[:count]
+            seen.update(_question_key(question) for question in selected)
+
             print(f"✅ Selected {len(selected)} {difficulty} questions")
 
             # Convert selected questions to room format
@@ -767,13 +789,16 @@ def generate_ai_questions(room_code):
 
         # Add generated questions to room
         if generated_questions:
-            db.quiz_rooms.update_one(
-                {"room_code": room_code.upper()},
+            update = db.quiz_rooms.update_one(
+                {"room_code": room_code.upper(), "status": "waiting", "questions": existing_questions},
                 {
                     "$push": {"questions": {"$each": generated_questions}},
                     "$set": {"updated_at": datetime.now()}
                 }
             )
+
+            if not update.matched_count:
+                return jsonify({"success": False, "error": "Quiz questions changed. Try again."}), 409
 
             return jsonify({
                 "success": True,
