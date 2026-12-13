@@ -36,7 +36,17 @@ contract CertificateNFT is ERC721, ERC721URIStorage, Ownable {
         string tokenURI
     );
     
+    event CertificateRevoked(uint256 indexed tokenId);
+
     constructor() ERC721("OpenLearnX Certificate", "OLXC") {}
+
+    /// @notice Mark a certificate as no longer valid; verifyCertificate then returns false.
+    function revokeCertificate(uint256 tokenId) public onlyOwner {
+        require(_exists(tokenId), "Certificate does not exist");
+        require(certificates[tokenId].verified, "Certificate already revoked");
+        certificates[tokenId].verified = false;
+        emit CertificateRevoked(tokenId);
+    }
     
     function mintCertificate(
         address to,
