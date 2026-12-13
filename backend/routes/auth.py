@@ -15,6 +15,15 @@ _log = logging.getLogger(__name__)
 
 from utils.rate_limit import rate_limit
 
+def _jwt_lifetime():
+    """Token lifetime from JWT_EXPIRATION_HOURS (default 168h = 7 days)."""
+    try:
+        hours = int(os.getenv('JWT_EXPIRATION_HOURS', 168))
+    except ValueError:
+        hours = 168
+    return timedelta(hours=hours if hours > 0 else 168)
+
+
 bp = Blueprint('auth', __name__)
 logger = logging.getLogger(__name__)
 
@@ -198,7 +207,7 @@ def verify_signature():
             "user_id": user["wallet_address"],
             "wallet_address": user["wallet_address"],
             "iat": datetime.utcnow(),
-            "exp": datetime.utcnow() + timedelta(days=7)
+            "exp": datetime.utcnow() + _jwt_lifetime()
         }
         
         token = jwt.encode(token_payload, get_jwt_secret(), algorithm="HS256")
@@ -305,7 +314,7 @@ def register():
             "user_id": str(result.inserted_id),
             "email": email,
             "iat": datetime.utcnow(),
-            "exp": datetime.utcnow() + timedelta(days=7)
+            "exp": datetime.utcnow() + _jwt_lifetime()
         }
         
         token = jwt.encode(token_payload, get_jwt_secret(), algorithm="HS256")
@@ -425,7 +434,7 @@ def login():
             "user_id": str(user["_id"]),
             "email": email,
             "iat": datetime.utcnow(),
-            "exp": datetime.utcnow() + timedelta(days=7)
+            "exp": datetime.utcnow() + _jwt_lifetime()
         }
         
         token = jwt.encode(token_payload, get_jwt_secret(), algorithm="HS256")
