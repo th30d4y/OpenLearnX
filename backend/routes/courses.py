@@ -1,6 +1,7 @@
 from flask import Blueprint, jsonify, current_app, request
 from utils.database import get_database
 from bson import ObjectId
+from bson.errors import InvalidId
 from datetime import datetime
 from activity_logger import log_user_activity, resolve_user_identity
 import logging
@@ -27,7 +28,7 @@ def _find_course(course_id, projection=None):
     if not course:
         try:
             course = _find({"_id": ObjectId(course_id)})
-        except Exception:
+        except InvalidId:
             course = None
     if not course:
         course = _find({"id": course_id})
