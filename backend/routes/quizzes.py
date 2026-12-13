@@ -344,10 +344,14 @@ def get_next_question(session_id):
         
         # Select random question
         question = random.choice(available_questions)
+
+        # Never send the answer or explanation to the participant before they answer
+        public_question = {k: v for k, v in question.items()
+                           if k not in ('correct_answer', 'explanation', 'incorrect_answers')}
         
         return jsonify({
             "success": True,
-            "question": question,
+            "question": public_question,
             "session_stats": {
                 "current_difficulty": current_difficulty,
                 "consecutive_correct": participant.get('consecutive_correct', {}),
