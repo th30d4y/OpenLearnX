@@ -349,10 +349,14 @@ def get_next_question(session_id):
         
         # Select random question
         question = random.choice(available_questions)
+
+        # Never send the answer or explanation to the participant before they answer
+        public_question = {k: v for k, v in question.items()
+                           if k not in ('correct_answer', 'explanation', 'incorrect_answers')}
         
         return jsonify({
             "success": True,
-            "question": question,
+            "question": public_question,
             "session_stats": {
                 "current_difficulty": current_difficulty,
                 "consecutive_correct": participant.get('consecutive_correct', {}),
@@ -404,6 +408,17 @@ def submit_answer(session_id):
         
         if participant_index == -1:
             return jsonify({"success": False, "error": "Participant not found"}), 404
+        
+        # Grade against the stored question, never against client-supplied data
+        client_question = question_data if isinstance(question_data, dict) else {}
+        stored_question = next(
+            (q for q in room.get('questions', [])
+             if q.get('question_id') == client_question.get('question_id')),
+            None
+        )
+        if not stored_question:
+            return jsonify({"success": False, "error": "Question not found in this room"}), 400
+        question_data = stored_question
         
         # Check if answer is correct
         is_correct = user_answer.strip().lower() == question_data.get('correct_answer', '').strip().lower()
