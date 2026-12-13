@@ -40,7 +40,7 @@ contract CertificateNFT is ERC721, ERC721URIStorage, Ownable {
 
     /// @notice Mark a certificate as no longer valid; verifyCertificate then returns false.
     function revokeCertificate(uint256 tokenId) public onlyOwner {
-        require(_exists(tokenId), "Certificate does not exist");
+        require(_ownerOf(tokenId) != address(0), "Certificate does not exist");
         require(certificates[tokenId].verified, "Certificate already revoked");
         certificates[tokenId].verified = false;
         emit CertificateRevoked(tokenId);
@@ -111,7 +111,7 @@ contract CertificateNFT is ERC721, ERC721URIStorage, Ownable {
         view 
         returns (Certificate memory) 
     {
-        require(_exists(tokenId), "Certificate does not exist");
+        require(_ownerOf(tokenId) != address(0), "Certificate does not exist");
         return certificates[tokenId];
     }
     
@@ -128,7 +128,7 @@ contract CertificateNFT is ERC721, ERC721URIStorage, Ownable {
         view 
         returns (bool) 
     {
-        require(_exists(tokenId), "Certificate does not exist");
+        require(_ownerOf(tokenId) != address(0), "Certificate does not exist");
         return certificates[tokenId].verified;
     }
     
