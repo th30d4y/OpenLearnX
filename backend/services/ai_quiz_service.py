@@ -1,4 +1,5 @@
 import pickle
+from utils.safe_pickle import load_verified
 import json
 import numpy as np
 import random
@@ -45,10 +46,8 @@ class AdaptiveQuizMasterLLM:
                     self.model = None
                     self.model_available = False
                 
-                with open(tokenizer_file, 'rb') as f:
-                    self.tokenizer = pickle.load(f)
-                with open(label_encoder_file, 'rb') as f:
-                    self.label_encoder = pickle.load(f)
+                self.tokenizer = load_verified(tokenizer_file)
+                self.label_encoder = load_verified(label_encoder_file)
                 with open(data_file, 'r') as f:
                     self.quiz_data = json.load(f)
             else:
