@@ -303,6 +303,25 @@ def join_room():
 # ✅ SESSION-BASED QUIZ GAMEPLAY (FIXED 404 ROUTES)
 # ===================================================================
 
+def _quiz_has_expired(room):
+    deadline = room.get("ends_at")
+    return isinstance(deadline, datetime) and datetime.now() >= deadline
+
+
+def _completed_quiz(participant, message):
+    return jsonify({
+        "success": True,
+        "quiz_completed": True,
+        "message": message,
+        "final_stats": {
+            "total_questions": participant.get("total_questions", 0),
+            "correct_answers": participant.get("correct_answers", 0),
+            "score": participant.get("score", 0),
+            "final_difficulty": participant.get("current_difficulty", "easy"),
+        },
+    })
+
+
 @bp.route('/session/<session_id>/next-question', methods=['GET', 'OPTIONS'])
 def get_next_question(session_id):
     """Get next question for a user session"""
@@ -328,6 +347,9 @@ def get_next_question(session_id):
         if not participant:
             return jsonify({"success": False, "error": "Participant not found"}), 404
         
+        if _quiz_has_expired(room) or room.get("status") == "completed":
+            return _completed_quiz(participant, "Quiz has ended")
+
         # Check if quiz is active
         if room.get('status') != 'active':
             return jsonify({
@@ -354,20 +376,9 @@ def get_next_question(session_id):
                 if q.get('question_id') not in asked_question_ids
             ]
         
-        # Check if quiz is completed
         if not available_questions:
-            return jsonify({
-                "success": True,
-                "quiz_completed": True,
-                "message": "No more questions available",
-                "final_stats": {
-                    "total_questions": participant.get('total_questions', 0),
-                    "correct_answers": participant.get('correct_answers', 0),
-                    "score": participant.get('score', 0),
-                    "final_difficulty": current_difficulty
-                }
-            })
-        
+            return _completed_quiz(participant, "No more questions available")
+
         # Select random question
         question = random.choice(available_questions)
 
@@ -378,6 +389,7 @@ def get_next_question(session_id):
         return jsonify({
             "success": True,
             "question": public_question,
+            "ends_at_ms": round(room["ends_at"].timestamp() * 1000) if isinstance(room.get("ends_at"), datetime) else None,
             "session_stats": {
                 "current_difficulty": current_difficulty,
                 "consecutive_correct": participant.get('consecutive_correct', {}),
@@ -413,6 +425,11 @@ def submit_answer(session_id):
         if not room:
             return jsonify({"success": False, "error": "Session not found"}), 404
         
+        if _quiz_has_expired(room):
+            return jsonify({"success": False, "error": "Quiz has ended"}), 410
+        if room.get("status") != "active":
+            return jsonify({"success": False, "error": "Quiz is not active"}), 409
+
         # Get participant index for updating
         participants = room.get('participants', [])
         participant_index = -1
@@ -475,14 +492,20 @@ def submit_answer(session_id):
         participant['current_difficulty'] = new_difficulty
         participant['consecutive_correct'] = consecutive_correct
         
-        # Update participant in database
-        db.quiz_rooms.update_one(
-            {"room_code": room.get('room_code'), "participants.session_id": session_id},
+        update = db.quiz_rooms.update_one(
+            {
+                "room_code": room.get("room_code"),
+                "status": "active",
+                f"participants.{participant_index}.session_id": session_id,
+                "$or": [{"ends_at": None}, {"ends_at": {"$gt": datetime.now()}}],
+            },
             {"$set": {
                 f"participants.{participant_index}": participant,
-                "updated_at": datetime.now()
-            }}
+                "updated_at": datetime.now(),
+            }},
         )
+        if not update.matched_count:
+            return jsonify({"success": False, "error": "Quiz is no longer accepting answers"}), 410
 
         identity = resolve_user_identity(request, db)
         resolved_user_id = identity.get("user_id")
