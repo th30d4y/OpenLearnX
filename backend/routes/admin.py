@@ -572,17 +572,21 @@ def get_collection_documents(collection_name):
         search = request.args.get("search", "").strip().lower()
 
         collection = db[collection_name]
-        total = collection.count_documents({})
-
-        # Pull a window and filter in-memory for generic full-document search.
         skip = (page - 1) * limit
-        raw_docs = list(collection.find({}).sort("_id", DESCENDING).skip(skip).limit(limit * 3))
-        docs = [_json_safe(d) for d in raw_docs]
 
+        # Filter in the database so totals and pages reflect the matches, not a
+        # window of the newest documents.
+        query = {}
         if search:
-            docs = [d for d in docs if search in json.dumps(d, default=str).lower()]
+            sample = collection.find_one({}) or {}
+            text_fields = [k for k, v in sample.items() if isinstance(v, str)]
+            if text_fields:
+                pattern = {"$regex": re.escape(search), "$options": "i"}
+                query = {"$or": [{f: pattern} for f in text_fields]}
 
-        docs = docs[:limit]
+        total = collection.count_documents(query)
+        raw_docs = list(collection.find(query).sort("_id", DESCENDING).skip(skip).limit(limit))
+        docs = [_json_safe(d) for d in raw_docs]
 
         _admin_log("admin_database_view", "fetch_collection_documents", status_code=200, metadata={
             "collection": collection_name,
