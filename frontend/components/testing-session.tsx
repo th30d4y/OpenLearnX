@@ -38,7 +38,13 @@ export function TestingSession() {
   const [isSubmittingAnswer, setIsSubmittingAnswer] = useState(false)
   const [isStartingTest, setIsStartingTest] = useState(false)
 
-  const availableSubjects = ["Math", "Science", "History", "Literature"] // Example subjects
+  const [availableSubjects, setAvailableSubjects] = useState<string[]>([])
+  useEffect(() => {
+    if (!user) return
+    api.get<{ subjects: string[] }>("/api/test/subjects")
+      .then(({ data }) => setAvailableSubjects(data.subjects))
+      .catch(() => toast.error("Could not load practice subjects."))
+  }, [user])
 
   useEffect(() => {
     if (!isLoadingAuth && !user) {

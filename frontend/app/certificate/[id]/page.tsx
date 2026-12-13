@@ -50,90 +50,42 @@ export default function CertificatePage() {
   const certificateId = params?.id as string
 
   useEffect(() => {
-    if (certificateId) {
-      fetchCertificate(certificateId)
-    }
-  }, [certificateId])
+    if (!certificateId) return
+    const controller = new AbortController()
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)])
 
-  const fetchCertificate = async (id: string) => {
-    try {
+    const fetchCertificate = async () => {
       setLoading(true)
       setError(null)
-      
-      console.log(`🔍 Fetching certificate with ID: ${id}`)
-      
-      let response = null
-      
-      // Try verify endpoint first
+      setCertificate(null)
       try {
-        console.log(`🔍 Trying verify endpoint: /api/certificate/verify/${id}`)
-        response = await fetch(`${API_BASE}/api/certificate/verify/${id}`)
-        
-        if (response.ok) {
-          const data = await response.json()
-          
-          if (data.success && data.verified) {
-            console.log('🎓 Student name fields:', {
-              student_name: data.certificate?.student_name,
-              user_name: data.certificate?.user_name,
-              studentName: data.certificate?.studentName,
-              userName: data.certificate?.userName
-            })
-            console.log('👨‍🏫 Instructor name fields:', {
-              instructor_name: data.certificate?.instructor_name,
-              mentor_name: data.certificate?.mentor_name,
-              instructorName: data.certificate?.instructorName,
-              mentorName: data.certificate?.mentorName
-            })
-            
-            setCertificate(data.certificate)
-            setLoading(false)
-            return
-          }
+        const id = encodeURIComponent(certificateId)
+        let response = await fetch(`${API_BASE}/api/certificate/verify/${id}`, { signal })
+        if (response.status === 404) {
+          response = await fetch(`${API_BASE}/api/certificate/${id}`, { signal })
         }
-      } catch (error) {
-      }
-      
-      // Try direct ID endpoint
-      try {
-        console.log(`🔍 Trying direct endpoint: /api/certificate/${id}`)
-        response = await fetch(`${API_BASE}/api/certificate/${id}`)
-        
-        if (response.ok) {
-          const data = await response.json()
-          
-          if (data.success) {
-            console.log('🎓 Student name fields:', {
-              student_name: data.certificate?.student_name,
-              user_name: data.certificate?.user_name,
-              studentName: data.certificate?.studentName,
-              userName: data.certificate?.userName
-            })
-            console.log('👨‍🏫 Instructor name fields:', {
-              instructor_name: data.certificate?.instructor_name,
-              mentor_name: data.certificate?.mentor_name,
-              instructorName: data.certificate?.instructorName,
-              mentorName: data.certificate?.mentorName
-            })
-            
-            setCertificate(data.certificate)
-            setLoading(false)
-            return
-          }
+        const data = await response.json()
+        if (controller.signal.aborted) return
+        if (response.ok && data.success && data.certificate) {
+          setCertificate(data.certificate)
+        } else if (response.status === 404) {
+          setError("Certificate not found")
+        } else if (response.status === 410) {
+          setError("This certificate has been revoked")
+        } else {
+          setError("Certificate verification is temporarily unavailable. Please try again.")
         }
-      } catch (error) {
+      } catch {
+        if (!controller.signal.aborted) {
+          setError("Certificate verification is temporarily unavailable. Please try again.")
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
       }
-      
-      console.error('❌ Certificate not found in any endpoint')
-      setError("Certificate not found")
-      setLoading(false)
-      
-    } catch (error) {
-      console.error('❌ Error fetching certificate:', error)
-      setError("Failed to load certificate")
-      setLoading(false)
     }
-  }
+    void fetchCertificate()
+    return () => controller.abort()
+  }, [certificateId])
 
   // ✅ FIXED: Helper functions to get names with multiple fallbacks
   const getStudentName = () => {
@@ -429,7 +381,7 @@ export default function CertificatePage() {
             <CheckCircle className="w-8 h-8 text-green-500" />
             <h1 className="text-3xl font-bold text-gray-900">Verified Certificate</h1>
           </div>
-          <p className="text-gray-600">This certificate has been verified on the blockchain</p>
+          <p className="text-gray-600">The OpenLearnX certificate registry confirms this certificate is valid.</p>
         </div>
 
         <div className="bg-white rounded-2xl shadow-2xl p-12 border-8 border-indigo-200 relative overflow-hidden">

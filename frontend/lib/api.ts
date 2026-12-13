@@ -1,5 +1,6 @@
 import { backendBaseUrl } from '@/lib/backend-url'
 import axios from "axios"
+import { toast } from "react-hot-toast"
 
 const API_BASE_URL = backendBaseUrl
 
@@ -40,6 +41,16 @@ api.interceptors.response.use(
     return response
   },
   (error) => {
+    if (error.response?.status === 429 && typeof window !== "undefined") {
+      const retryAfter = String(error.response.headers?.["retry-after"] ?? "")
+      const seconds = /^\d+$/.test(retryAfter) ? Number(retryAfter) : NaN
+      toast.error(
+        Number.isFinite(seconds) && seconds > 0
+          ? `Too many requests. Try again in ${seconds} seconds.`
+          : "Too many requests. Please try again shortly.",
+        { id: "api-rate-limit" },
+      )
+    }
     console.error("❌ API Response error:", {
       status: error.response?.status,
       url: error.config?.url,

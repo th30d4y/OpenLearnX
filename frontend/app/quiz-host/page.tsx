@@ -2,7 +2,7 @@
 import { backendBaseUrl } from '@/lib/backend-url'
 import React, { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { Users, Plus, Trash2, Play, Square, Brain, Crown, Target, Copy, Check, ArrowLeft } from 'lucide-react'
+import { Users, Plus, Trash2, Play, Square, Brain, Crown, Target, Copy, Check, ArrowLeft, Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -49,6 +49,27 @@ export default function QuizHostPanel() {
   const [showAddQuestion, setShowAddQuestion] = useState(false)
   const [showAIGenerate, setShowAIGenerate] = useState(false)
   const [codeCopied, setCodeCopied] = useState(false)
+
+  const exportResults = () => {
+    if (!currentRoom?.participants.length) return
+    const toCell = (value: string | number) => {
+      const text = String(value)
+      const safe = typeof value === 'string' && /^[\s]*[=+@-]|^[\t\r\n]/.test(text) ? "'" + text : text
+      return '"' + safe.replaceAll('"', '""') + '"'
+    }
+    const rows = [
+      ['Participant', 'Score', 'Correct answers', 'Questions answered', 'Status'],
+      ...[...currentRoom.participants].sort((a, b) => b.score - a.score)
+        .map(p => [p.username, p.score, p.correct_answers, p.total_questions, p.status]),
+    ]
+    const blob = new Blob([rows.map(row => row.map(toCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `quiz-${currentRoom.room_code}-results.csv`
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
 
   const copyCode = async () => {
     if (!currentRoom) return
@@ -580,9 +601,14 @@ export default function QuizHostPanel() {
                 </div>
 
                 <div className="rounded-xl border border-border bg-card p-5">
-                  <h3 className="font-semibold text-card-foreground mb-4">Live Leaderboard</h3>
+                  <div className="mb-4 flex items-center justify-between gap-3">
+                    <h3 className="font-semibold text-card-foreground">Live Leaderboard</h3>
+                    <Button variant="outline" size="sm" onClick={exportResults} disabled={!currentRoom.participants.length}>
+                      <Download className="mr-2 h-4 w-4" /> Export CSV
+                    </Button>
+                  </div>
                   <div className="space-y-2">
-                    {(currentRoom.participants || []).sort((a, b) => b.score - a.score).map((p, i) => (
+                    {[...(currentRoom.participants || [])].sort((a, b) => b.score - a.score).map((p, i) => (
                       <div key={p.session_id} className="flex items-center justify-between p-3 rounded-lg border border-border bg-background">
                         <div className="flex items-center gap-3">
                           <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${i === 0 ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400' : 'bg-muted text-muted-foreground'}`}>

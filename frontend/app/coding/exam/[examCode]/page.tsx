@@ -244,7 +244,9 @@ export default function EnhancedExamInterface() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           code,
-          language: selectedLanguage
+          language: selectedLanguage,
+          exam_code: examCode,
+          session_id: examSession?.session_id,
         })
       })
 
