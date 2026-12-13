@@ -318,6 +318,18 @@ def mint_certificate():
         if not isolated_database_test(db):
             return jsonify({"error": "Database operations failed"}), 500
         
+        # One certificate per user and course
+        existing = db.certificates.find_one({
+            "user_id": user_id,
+            "course_id": data['course_id'],
+            "is_revoked": {"$ne": True},
+        })
+        if existing:
+            return jsonify({
+                "error": "A certificate for this course already exists",
+                "certificate_id": existing.get('certificate_id'),
+            }), 409
+
         # ✅ GENERATE COMPLETELY DIFFERENT ID EVERY TIME
         print(f"\n🆔 GENERATING DIFFERENT UNIQUE CERTIFICATE ID...")
         
