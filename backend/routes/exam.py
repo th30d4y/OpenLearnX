@@ -55,6 +55,25 @@ def create_exam():
             print("❌ Missing host_name")  
             return jsonify({"error": "Missing required field: host_name"}), 400
         
+        # Validate numeric fields and test cases before storing anything
+        try:
+            duration = int(data.get('duration_minutes', 30))
+            max_participants = int(data.get('max_participants', 50))
+        except (TypeError, ValueError):
+            return jsonify({"error": "duration_minutes and max_participants must be integers"}), 400
+        if not 1 <= duration <= 480:
+            return jsonify({"error": "duration_minutes must be between 1 and 480"}), 400
+        if not 1 <= max_participants <= 500:
+            return jsonify({"error": "max_participants must be between 1 and 500"}), 400
+        data['duration_minutes'] = duration
+        data['max_participants'] = max_participants
+
+        if 'test_cases' in data:
+            cases = data['test_cases']
+            if (not isinstance(cases, list) or not 1 <= len(cases) <= 100
+                    or any(not isinstance(c, dict) or 'input' not in c or 'expected_output' not in c for c in cases)):
+                return jsonify({"error": "test_cases must be a list of 1-100 objects with input and expected_output"}), 400
+
         # Handle different problem data formats
         problem_title = data.get('problem_title') or data.get('title') or 'Coding Challenge'
         problem_description = data.get('problem_description') or f"Solve the {problem_title} problem"
