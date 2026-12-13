@@ -263,6 +263,7 @@ CORS(app, resources={r"/api/*": {
         "X-Requested-With",
         "X-User-ID",
         "X-Session-Token",
+        "X-Host-Token",
         "X-Firebase-Token"
     ],
     "expose_headers": ["Authorization", "X-Total-Count", "X-Rate-Limit", "Content-Type"],

@@ -19,9 +19,6 @@ db = client.openlearnx
 
 def _json_response(payload, status=200):
     response = jsonify(payload)
-    response.headers.add("Access-Control-Allow-Origin", "*")
-    response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-    response.headers.add("Access-Control-Allow-Methods", "GET,POST,OPTIONS")
     return response, status
 
 

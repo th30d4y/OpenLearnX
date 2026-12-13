@@ -84,7 +84,6 @@ def get_public_rooms():
     """Get all public quiz rooms"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
         return response
 
     try:
@@ -123,9 +122,6 @@ def create_quiz_room():
     """Host creates a new quiz room with unique invitation code"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     try:
@@ -204,9 +200,6 @@ def join_room():
     """User joins a quiz room using invitation code"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     try:
@@ -315,7 +308,6 @@ def get_next_question(session_id):
     """Get next question for a user session"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
         return response
     
     try:
@@ -404,9 +396,6 @@ def submit_answer(session_id):
     """Submit answer and apply difficulty progression"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
     
     try:
@@ -600,9 +589,6 @@ def generate_ai_quiz():
     """Generate a traditional quiz directly using AI"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     try:
@@ -663,9 +649,6 @@ def generate_ai_questions(room_code):
     """Generate AI questions for the quiz room - IMPROVED VERSION"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     try:
@@ -826,9 +809,6 @@ def add_question(room_code):
     """Host adds a manual question to the quiz room"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     try:
@@ -898,9 +878,6 @@ def remove_question(room_code, question_id):
     """Host removes a question from the quiz room"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "DELETE,OPTIONS")
         return response
 
     try:
@@ -948,7 +925,6 @@ def get_room_info(room_code):
     """Get quiz room information"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
         return response
 
     try:
@@ -988,9 +964,6 @@ def start_quiz_room(room_code):
     """Host starts the quiz room"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     try:
@@ -1041,9 +1014,6 @@ def end_quiz_room(room_code):
     """Host ends the quiz room"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     try:
@@ -1079,7 +1049,6 @@ def get_room_participants(room_code):
     """Get all participants in a quiz room (for host)"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
         return response
     
     try:
@@ -1116,9 +1085,6 @@ def remove_participant(room_code, username):
     """Host removes a participant from the quiz room"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "DELETE,OPTIONS")
         return response
     
     try:
@@ -1157,7 +1123,6 @@ def get_all_quizzes():
     """Get all traditional quizzes"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
         return response
 
     try:
@@ -1191,9 +1156,6 @@ def create_quiz():
     """Create new traditional quiz"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     try:
@@ -1229,7 +1191,6 @@ def get_quiz_by_id(quiz_id):
     """Get specific quiz by ID"""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
         return response
 
     try:
@@ -1257,9 +1218,6 @@ def submit_traditional_quiz(quiz_id):
     """Submit traditional quiz answers, store result, and log user activity."""
     if request.method == "OPTIONS":
         response = jsonify({'status': 'ok'})
-        response.headers.add("Access-Control-Allow-Origin", "*")
-        response.headers.add("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        response.headers.add("Access-Control-Allow-Methods", "POST,OPTIONS")
         return response
 
     try:
