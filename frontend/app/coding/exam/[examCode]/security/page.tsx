@@ -158,6 +158,16 @@ export default function SecurityCheckPage() {
       if (securityPassed) {
         focusLost = true
         setFocusLostCount(prev => prev + 1)
+        // Report to the backend so violations are recorded server-side too
+        try {
+          const sess = JSON.parse(localStorage.getItem('exam_session') || '{}')
+          const apiBase = (process.env.NEXT_PUBLIC_BACKEND_URL || 'http://127.0.0.1:5000').replace(/\/+$/, '')
+          fetch(`${apiBase}/api/exam/report-violation`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ exam_code: sess.exam_code, username: sess.student_name, session_id: sess.session_id, type: 'focus_lost' }),
+          }).catch(() => {})
+        } catch {}
         setWarningMessage('⚠️ You switched tabs/windows. This is being monitored.')
         
         if (focusLostCount >= 2) {
