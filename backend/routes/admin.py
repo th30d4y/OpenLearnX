@@ -13,6 +13,8 @@ import csv
 import io
 from werkzeug.security import generate_password_hash
 from activity_logger import log_user_activity
+import logging
+_log = logging.getLogger(__name__)
 
 bp = Blueprint('admin', __name__)
 
@@ -272,7 +274,8 @@ def admin_dashboard():
     except Exception as e:
         print(f"Dashboard error: {str(e)}")
         _admin_log("admin_dashboard_error", "fetch_dashboard_stats_failed", status_code=500, severity="error", metadata={"error": str(e)})
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/logs/client-event", methods=["POST"])
@@ -288,7 +291,8 @@ def create_client_log_event():
         _admin_log(event_type, action, status_code=200, severity=severity, metadata=metadata)
         return jsonify({"success": True, "message": "Event logged"})
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/logs", methods=["GET"])
@@ -390,7 +394,8 @@ def get_admin_logs():
         })
     except Exception as e:
         print(f"Error getting logs: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/logs/executions", methods=["GET"])
@@ -484,7 +489,8 @@ def get_execution_logs():
         })
     except Exception as e:
         print(f"Error getting execution logs: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/users", methods=["GET"])
@@ -528,7 +534,8 @@ def get_admin_users():
         })
     except Exception as e:
         print(f"Error fetching users: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/database/overview", methods=["GET"])
@@ -556,7 +563,8 @@ def get_database_overview():
         })
     except Exception as e:
         print(f"Error fetching database overview: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/database/collections/<collection_name>", methods=["GET"])
@@ -604,7 +612,8 @@ def get_collection_documents(collection_name):
         })
     except Exception as e:
         print(f"Error fetching collection documents: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/database/collections/<collection_name>", methods=["POST"])
@@ -621,7 +630,8 @@ def create_collection_document(collection_name):
         return jsonify({"success": True, "id": str(result.inserted_id)}), 201
     except Exception as e:
         print(f"Error creating collection document: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/database/collections/<collection_name>/<doc_id>", methods=["PUT"])
@@ -645,7 +655,8 @@ def update_collection_document(collection_name, doc_id):
         return jsonify({"success": True, "modified": result.modified_count})
     except Exception as e:
         print(f"Error updating collection document: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/database/collections/<collection_name>/<doc_id>", methods=["DELETE"])
@@ -665,7 +676,8 @@ def delete_collection_document(collection_name, doc_id):
         return jsonify({"success": True})
     except Exception as e:
         print(f"Error deleting collection document: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/users", methods=["POST"])
@@ -705,7 +717,8 @@ def create_user_admin():
         return jsonify({"success": True, "id": str(result.inserted_id)}), 201
     except Exception as e:
         print(f"Error creating user from admin: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/users/<user_id>", methods=["PUT"])
@@ -733,7 +746,8 @@ def update_user_admin(user_id):
         return jsonify({"success": True, "modified": result.modified_count})
     except Exception as e:
         print(f"Error updating user from admin: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/users/<user_id>", methods=["DELETE"])
@@ -753,7 +767,8 @@ def delete_user_admin(user_id):
         return jsonify({"success": True})
     except Exception as e:
         print(f"Error deleting user from admin: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/users/<user_id>/status", methods=["POST"])
@@ -798,7 +813,8 @@ def update_user_status_admin(user_id):
         return jsonify({"success": True, "status": status})
     except Exception as e:
         print(f"Error updating user status: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/users/<user_id>/role", methods=["POST"])
@@ -824,7 +840,8 @@ def update_user_role_admin(user_id):
         return jsonify({"success": True, "role": role})
     except Exception as e:
         print(f"Error updating user role: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/users/<user_id>/reset-password", methods=["POST"])
@@ -856,7 +873,8 @@ def reset_user_password_admin(user_id):
         return jsonify(response)
     except Exception as e:
         print(f"Error resetting user password: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/recent-actions", methods=["GET"])
@@ -873,7 +891,8 @@ def get_recent_actions():
         return jsonify({"success": True, "actions": actions})
     except Exception as e:
         print(f"Error getting recent actions: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/alerts", methods=["GET"])
@@ -899,7 +918,8 @@ def get_security_alerts():
         return jsonify({"success": True, "alerts": alerts, "count": len(alerts)})
     except Exception as e:
         print(f"Error getting alerts: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/analytics/activity", methods=["GET"])
@@ -934,7 +954,8 @@ def get_activity_analytics():
         })
     except Exception as e:
         print(f"Error getting analytics: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/reports/usage", methods=["GET"])
@@ -956,7 +977,8 @@ def get_usage_report():
         return jsonify({"success": True, "report": report})
     except Exception as e:
         print(f"Error getting usage report: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/reports/security", methods=["GET"])
@@ -987,7 +1009,8 @@ def get_security_report():
         return jsonify({"success": True, "report": report})
     except Exception as e:
         print(f"Error getting security report: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/reports/export", methods=["GET"])
@@ -1114,7 +1137,8 @@ def export_report_data():
         return jsonify({"success": True, "report_type": report_type, "format": "csv", "content": output.getvalue()})
     except Exception as e:
         print(f"Error exporting report data: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/firewall/rules", methods=["GET"])
@@ -1130,7 +1154,8 @@ def list_firewall_rules():
         return jsonify({"success": True, "rules": rules})
     except Exception as e:
         print(f"Error listing firewall rules: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/firewall/rules", methods=["POST"])
@@ -1160,7 +1185,8 @@ def create_firewall_rule():
         return jsonify({"success": True, "id": str(result.inserted_id)}), 201
     except Exception as e:
         print(f"Error creating firewall rule: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/firewall/rules/<rule_id>", methods=["DELETE"])
@@ -1180,7 +1206,8 @@ def delete_firewall_rule(rule_id):
         return jsonify({"success": True})
     except Exception as e:
         print(f"Error deleting firewall rule: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/courses", methods=["GET"])
 @admin_required
@@ -1231,7 +1258,8 @@ def get_admin_courses():
         return jsonify(list(deduped.values()))
     except Exception as e:
         print(f"Error fetching courses: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/courses", methods=["POST"])
 @admin_required
@@ -1273,7 +1301,8 @@ def create_course():
         
     except Exception as e:
         print(f"Error creating course: {e}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/courses/<course_id>", methods=["PUT"])
 @admin_required
@@ -1314,7 +1343,8 @@ def update_course(course_id):
         
     except Exception as e:
         print(f"Error updating course: {e}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/courses/<course_id>", methods=["DELETE"])
 @admin_required
@@ -1352,7 +1382,8 @@ def delete_course(course_id):
         
     except Exception as e:
         print(f"Error deleting course: {e}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 # ✅ FIXED: Module Management Endpoints (removed duplicates)
 @bp.route("/courses/<course_id>/modules", methods=["GET"])
@@ -1375,7 +1406,8 @@ def get_course_modules(course_id):
         
     except Exception as e:
         print(f"Error fetching modules: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/courses/<course_id>/modules", methods=["POST"])
 @admin_required
@@ -1409,7 +1441,8 @@ def create_module(course_id):
         
     except Exception as e:
         print(f"Error creating module: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/modules/<module_id>", methods=["GET"])
 @admin_required
@@ -1432,7 +1465,8 @@ def get_module(module_id):
         
     except Exception as e:
         print(f"Error fetching module: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/modules/<module_id>", methods=["PUT"])
 @admin_required
@@ -1470,7 +1504,8 @@ def update_module(module_id):
         
     except Exception as e:
         print(f"Error updating module: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/modules/<module_id>", methods=["DELETE"])
 @admin_required
@@ -1493,7 +1528,8 @@ def delete_module(module_id):
         
     except Exception as e:
         print(f"Error deleting module: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 # ✅ FIXED: Lesson Management Endpoints
 @bp.route("/modules/<module_id>/lessons", methods=["GET"])
@@ -1516,7 +1552,8 @@ def get_module_lessons(module_id):
         
     except Exception as e:
         print(f"Error fetching lessons: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/modules/<module_id>/lessons", methods=["POST"])
 @admin_required
@@ -1556,7 +1593,8 @@ def create_lesson(module_id):
         
     except Exception as e:
         print(f"Error creating lesson: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/lessons/<lesson_id>", methods=["GET"])
 @admin_required
@@ -1579,7 +1617,8 @@ def get_lesson(lesson_id):
         
     except Exception as e:
         print(f"Error fetching lesson: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/lessons/<lesson_id>", methods=["PUT"])
 @admin_required
@@ -1622,7 +1661,8 @@ def update_lesson(lesson_id):
         
     except Exception as e:
         print(f"Error updating lesson: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/lessons/<lesson_id>", methods=["DELETE"])
 @admin_required
@@ -1640,7 +1680,8 @@ def delete_lesson(lesson_id):
         
     except Exception as e:
         print(f"Error deleting lesson: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 # ✅ LEGACY: For backward compatibility with old course structure
 @bp.route("/courses/<course_id>/lessons", methods=["POST"])
@@ -1671,7 +1712,8 @@ def add_lesson_legacy(course_id):
         
         return jsonify({"success": True, "lesson": lesson_response})
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/initialize", methods=["POST"])
 @admin_required
@@ -1755,7 +1797,8 @@ def initialize_default_courses():
         })
     except Exception as e:
         print(f"Error initializing courses: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/stats", methods=["GET"])
 @admin_required
@@ -1805,7 +1848,8 @@ def get_admin_stats():
         return jsonify(stats)
     except Exception as e:
         print(f"Error getting stats: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/health", methods=["GET"])
 def admin_health():

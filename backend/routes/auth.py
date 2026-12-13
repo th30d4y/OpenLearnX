@@ -9,6 +9,8 @@ import logging
 from eth_account.messages import encode_defunct
 from web3 import Web3
 from activity_logger import log_user_activity
+import logging
+_log = logging.getLogger(__name__)
 
 bp = Blueprint('auth', __name__)
 logger = logging.getLogger(__name__)
@@ -706,7 +708,8 @@ def verify_token():
         return jsonify({"valid": True, "user": user_response})
     except Exception as e:
         logger.error(f"❌ verify-token error: {str(e)}")
-        return jsonify({"valid": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"valid": False, "error": "Internal server error"}), 500
 
 
 @bp.route('/me', methods=['GET', 'OPTIONS'])

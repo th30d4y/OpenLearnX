@@ -10,6 +10,8 @@ from datetime import datetime, timedelta
 from pymongo import MongoClient
 import os
 from activity_logger import log_user_activity, resolve_user_identity
+import logging
+_log = logging.getLogger(__name__)
 
 bp = Blueprint('exam', __name__)
 
@@ -369,7 +371,8 @@ def start_exam():
         })
     except Exception as e:
         print(f"❌ Error starting exam: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 # Maximum accepted size of a submitted solution, in characters
 MAX_SUBMISSION_CODE_SIZE = 20000
@@ -678,7 +681,8 @@ def get_leaderboard(exam_code):
         })
     except Exception as e:
         print(f"❌ Error getting leaderboard: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/get-problem/<exam_code>", methods=["GET", "OPTIONS"])
 def get_exam_problem(exam_code):
@@ -719,7 +723,8 @@ def get_exam_problem(exam_code):
             }
         })
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/host-dashboard/<exam_code>", methods=["GET", "OPTIONS"])
 @host_required
@@ -798,7 +803,8 @@ def get_host_dashboard(exam_code):
             "problem": exam.get('problem', {})
         })
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route('/info/<exam_code>', methods=['GET', 'OPTIONS'])
 def get_exam_info(exam_code):
@@ -842,7 +848,8 @@ def get_exam_info(exam_code):
         print(f"❌ Error getting exam info: {str(e)}")
         import traceback
         traceback.print_exc()
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 @bp.route('/participants/<exam_code>', methods=['GET', 'OPTIONS'])
 def get_participants(exam_code):
@@ -877,7 +884,8 @@ def get_participants(exam_code):
         return jsonify({"success": True, "participants": formatted_participants})
     except Exception as e:
         print(f"❌ Error getting participants: {str(e)}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 @bp.route('/remove-participant', methods=['POST', 'OPTIONS'])
 @host_required
@@ -912,7 +920,8 @@ def remove_participant():
             
     except Exception as e:
         print(f"❌ Error removing participant: {str(e)}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 @bp.route('/stop-exam', methods=['POST', 'OPTIONS'])
 @host_required
@@ -950,7 +959,8 @@ def stop_exam():
             
     except Exception as e:
         print(f"❌ Error stopping exam: {str(e)}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 @bp.route('/upload-question', methods=['POST', 'OPTIONS'])
 @host_required
@@ -1093,7 +1103,8 @@ def update_duration():
             
     except Exception as e:
         print(f"❌ Error updating duration: {str(e)}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 @bp.route("/debug-join-data", methods=["POST", "OPTIONS"])
 def debug_join_data():

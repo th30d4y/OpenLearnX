@@ -4,6 +4,8 @@ from bson import ObjectId
 import os
 from datetime import datetime
 from activity_logger import log_user_activity, resolve_user_identity
+import logging
+_log = logging.getLogger(__name__)
 
 bp = Blueprint('courses', __name__)
 
@@ -244,7 +246,8 @@ def mark_lesson_complete(course_id, lesson_id):
             "progress_updated": True
         })
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @bp.route("/<course_id>/activity", methods=["POST"])
@@ -304,7 +307,8 @@ def log_course_activity(course_id):
 
         return jsonify({"success": True})
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/<course_id>/register", methods=["POST"])
 def register_course(course_id):
@@ -351,7 +355,8 @@ def register_course(course_id):
 
         return jsonify({"success": True})
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/<course_id>/registration", methods=["GET"])
 def get_course_registration(course_id):
@@ -365,7 +370,8 @@ def get_course_registration(course_id):
         record = db.user_courses.find_one({"user_id": user_id, "course_id": course_id})
         return jsonify({"success": True, "registered": bool(record)})
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
 
 @bp.route("/<course_id>/progress", methods=["GET"])
 def get_course_progress(course_id):
@@ -396,4 +402,5 @@ def get_course_progress(course_id):
             "last_accessed": last.isoformat() if last else None,
         })
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        _log.exception("Unhandled error")
+        return jsonify({"error": "Internal server error"}), 500
