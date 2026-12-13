@@ -273,6 +273,28 @@ def log_coding_attempt(session_id, code, language):
         "user_agent": request.headers.get('User-Agent')
     })
 
+def run_test_case(code, language, test_case):
+    """Run code against one test case and compare stdout with the expected output."""
+    result = real_compiler_service.execute_code(
+        code=code,
+        language=language,
+        input_data=str(test_case.get('input', '')),
+    )
+    if not result.get('success'):
+        return {
+            'passed': False,
+            'output': result.get('output', ''),
+            'error': result.get('error', 'Execution failed'),
+        }
+    output = (result.get('output') or '').strip()
+    expected = str(test_case.get('expected_output', '')).strip()
+    passed = output == expected
+    return {
+        'passed': passed,
+        'output': output,
+        'error': '' if passed else f"expected '{expected}', got '{output}'",
+    }
+
 def validate_test_submission(code, problem_id):
     """Validate code against predefined test cases"""
     # Load test cases for the problem
