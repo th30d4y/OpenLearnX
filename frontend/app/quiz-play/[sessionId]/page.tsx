@@ -44,6 +44,7 @@ export default function QuizPlayPage() {
   const [lastResult, setLastResult] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [quizCompleted, setQuizCompleted] = useState(false)
+  const [waitingForHost, setWaitingForHost] = useState(false)
 
   const getCurrentDifficulty = () => sessionStats?.current_difficulty || 'easy'
 
@@ -56,6 +57,7 @@ export default function QuizPlayPage() {
       })
       const data = await response.json()
       if (data.success) {
+        setWaitingForHost(false)
         if (data.quiz_completed) {
           // Restore the saved totals so a reload shows the real results
           if (data.final_stats) {
@@ -82,6 +84,9 @@ export default function QuizPlayPage() {
             accuracy: data.session_stats?.accuracy || prev.accuracy || 0,
           }))
         }
+      } else if (data.room_status === 'waiting') {
+        // The host hasn't started yet; the polling effect below retries
+        setWaitingForHost(true)
       } else {
         alert(`Error: ${data.error}`)
       }
@@ -136,6 +141,13 @@ export default function QuizPlayPage() {
     if (sessionId) fetchNextQuestion()
   }, [sessionId])
 
+  // While waiting for the host to start, retry every 3 seconds
+  useEffect(() => {
+    if (!waitingForHost) return
+    const timer = setInterval(fetchNextQuestion, 3000)
+    return () => clearInterval(timer)
+  }, [waitingForHost])
+
   const difficultyBadge = (d: string) => {
     switch (d) {
       case 'easy': return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400'
@@ -143,6 +155,17 @@ export default function QuizPlayPage() {
       case 'hard': return 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400'
       default: return 'bg-muted text-muted-foreground'
     }
+  }
+
+  if (waitingForHost) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center space-y-3">
+          <Loader2 className="h-6 w-6 animate-spin text-primary mx-auto" />
+          <p className="text-sm text-muted-foreground">Waiting for the host to start the quiz…</p>
+        </div>
+      </div>
+    )
   }
 
   if (loading && !currentQuestion) {
