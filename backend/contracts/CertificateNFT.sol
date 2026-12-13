@@ -140,6 +140,15 @@ contract CertificateNFT is ERC721, ERC721URIStorage, Ownable {
         return _tokenIds.current();
     }
     
+    /// @dev Certificates attest to the original recipient and cannot be transferred.
+    function _beforeTokenTransfer(address from, address to, uint256 firstTokenId, uint256 batchSize)
+        internal
+        override
+    {
+        require(from == address(0) || to == address(0), "Certificates cannot be transferred");
+        super._beforeTokenTransfer(from, to, firstTokenId, batchSize);
+    }
+
     // Override required functions
     function _burn(uint256 tokenId) 
         internal 
