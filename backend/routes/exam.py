@@ -561,11 +561,21 @@ def submit_solution():
         participant = db.participants.find_one(participant_filter)
 
         if participant:
-            # Update existing participant
-            total_score = participant.get('total_score', 0) + result['details']['points_earned']
-            problems_solved = participant.get('problems_solved', 0)
-            if result['score'] == 100:  # Perfect score
-                problems_solved += 1
+            # Score each problem by its best submission so resubmitting cannot inflate the total
+            new_sub = {
+                "problem_id": problem_id,
+                "score": result['score'],
+                "points": result['details']['points_earned'],
+                "submitted_at": datetime.now()
+            }
+            best = {}
+            for sub in participant.get('submissions', []) + [new_sub]:
+                pid = sub.get('problem_id')
+                cur = best.get(pid)
+                if cur is None or sub.get('points', 0) > cur.get('points', 0):
+                    best[pid] = sub
+            total_score = sum(b.get('points', 0) for b in best.values())
+            problems_solved = sum(1 for b in best.values() if b.get('score') == 100)
 
             db.participants.update_one(
                 participant_filter,
@@ -575,14 +585,7 @@ def submit_solution():
                         "problems_solved": problems_solved,
                         "last_submission": datetime.now()
                     },
-                    "$push": {
-                        "submissions": {
-                            "problem_id": problem_id,
-                            "score": result['score'],
-                            "points": result['details']['points_earned'],
-                            "submitted_at": datetime.now()
-                        }
-                    }
+                    "$push": {"submissions": new_sub}
                 }
             )
             print(f"✅ Updated existing participant record")
