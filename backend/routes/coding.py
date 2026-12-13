@@ -290,7 +290,9 @@ def validate_test_submission(code, problem_id):
         else:
             feedback.append(f"Test {i+1}: ❌ Failed - {result['error']}")
     
-    score = (passed / total) * 100
+    score = (passed / total) * 100 if total else 0
+    if not total:
+        feedback.append("No test cases are configured for this problem")
     
     return {
         "score": score,
@@ -301,7 +303,13 @@ def validate_test_submission(code, problem_id):
 
 def get_problem_test_cases(problem_id):
     """Get test cases for a specific problem"""
-    # This would load from your database
+    # Prefer test cases stored with the problem; fall back to the built-ins below
+    try:
+        stored = db.coding_problems.find_one({"problem_id": problem_id}, {"test_cases": 1})
+        if stored and stored.get("test_cases"):
+            return stored["test_cases"]
+    except Exception:
+        pass
     test_cases_db = {
         "python-basics-1": [
             {"input": "hello", "expected_output": "HELLO"},
