@@ -623,14 +623,7 @@ def get_certificate_by_id(certificate_id):
         if certificate.get('is_revoked', False):
             return jsonify({"error": "Certificate has been revoked"}), 410
         
-        # Increment view count
-        try:
-            db.certificates.update_one(
-                {"_id": certificate["_id"]},
-                {"$inc": {"view_count": 1}}
-            )
-        except Exception as e:
-            print(f"Failed to increment view count: {e}")
+        # Public reads must not write to the database.
         
         # ✅ FIXED: Enhanced name extraction with multiple fallbacks
         student_name = (
@@ -677,8 +670,6 @@ def get_certificate_by_id(certificate_id):
             "status": certificate.get('status', 'active'),
             "issued_by": certificate.get('issued_by', 'OpenLearnX'),
             "blockchain_hash": certificate.get('blockchain_hash'),
-            "wallet_address": certificate.get('wallet_address'),
-            "user_id": certificate.get('user_id'),
             "view_count": certificate.get('view_count', 0),
             "public_url": certificate.get('public_url'),
             "is_verified": (
@@ -733,14 +724,7 @@ def verify_certificate_by_code(share_code):
                 "message": "Certificate has been revoked"
             }), 410
         
-        # Increment view count
-        try:
-            db.certificates.update_one(
-                {"_id": certificate["_id"]},
-                {"$inc": {"view_count": 1}}
-            )
-        except Exception as e:
-            print(f"Failed to increment view count: {e}")
+        # Public reads must not write to the database.
         
         # ✅ FIXED: Enhanced name extraction
         student_name = (
@@ -773,8 +757,6 @@ def verify_certificate_by_code(share_code):
                 "completion_date": certificate['completion_date'],
                 "issued_by": certificate.get('issued_by', 'OpenLearnX'),
                 "blockchain_hash": certificate.get('blockchain_hash'),
-                "wallet_address": certificate.get('wallet_address'),
-                "user_id": certificate.get('user_id'),
                 "view_count": certificate.get('view_count', 0),
                 "unique_user_certificate": certificate.get('unique_user_certificate', False)
             },
