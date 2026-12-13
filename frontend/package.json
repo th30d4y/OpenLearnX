@@ -46,7 +46,6 @@
     "date-fns": "^4.4.0",
     "embla-carousel-react": "^8.6.0",
     "ethers": "^6.17.0",
-    "firebase": "^13.0.0",
     "geist": "^1.9.2",
     "input-otp": "^1.5.0",
     "lucide-react": "^1.87.0",
