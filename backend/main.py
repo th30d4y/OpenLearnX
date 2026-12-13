@@ -5,6 +5,7 @@ import uuid
 import random
 import string
 from datetime import datetime, timedelta
+from utils.audit_queue import enqueue_audit
 from werkzeug.exceptions import BadRequest
 from flask import Flask, jsonify, request, make_response, g
 from flask_cors import CORS
@@ -500,6 +501,15 @@ def capture_request_start_and_payload():
         g.suspicious_matches = _detect_suspicious_payload(raw_payload)
 
 
+def _persist_request_audit(document):
+    try:
+        database = get_db()
+        if database is not None:
+            database.security_logs.insert_one(document)
+    except Exception:
+        logger.exception("Could not persist request audit record")
+
+
 @app.after_request
 def add_server_timing(response):
     start = getattr(g, "request_monotonic_start", None)
@@ -511,11 +521,9 @@ def add_server_timing(response):
 
 @app.after_request
 def write_request_audit_log(response):
+    if request.method == "OPTIONS":
+        return response
     try:
-        db = get_db()
-        if db is None:
-            return response
-
         start = getattr(g, "request_start_time", None)
         duration_ms = int((time.time() - start) * 1000) if start else 0
 
@@ -549,33 +557,6 @@ def write_request_audit_log(response):
         except Exception:
             auth_user_id = None
 
-        response_body_preview = ""
-        try:
-            response_body_preview = response.get_data(as_text=True)[:4000]
-        except Exception:
-            response_body_preview = ""
-
-        response_content_type = response.headers.get("Content-Type", "")
-        parsed_response_json = None
-        if response_body_preview and "json" in response_content_type.lower():
-            try:
-                parsed_response_json = json.loads(response_body_preview)
-            except Exception:
-                parsed_response_json = None
-
-        system_usage = {}
-        if psutil is not None:
-            try:
-                vm = psutil.virtual_memory()
-                system_usage = {
-                    "cpu_percent": psutil.cpu_percent(interval=None),
-                    "memory_percent": vm.percent,
-                    "memory_used_mb": round(vm.used / (1024 * 1024), 2),
-                    "memory_available_mb": round(vm.available / (1024 * 1024), 2),
-                }
-            except Exception:
-                system_usage = {}
-
         event_type = _infer_event_type(request.path, request.method, response.status_code, suspicious=suspicious)
         action = f"{request.method} {request.path}"
 
@@ -587,7 +568,7 @@ def write_request_audit_log(response):
             "severity": "warning" if suspicious or response.status_code >= 400 else "info",
             "path": request.path,
             "method": request.method,
-            "query": dict(request.args),
+            "query": _redact_value(dict(request.args)),
             "ip": ip,
             "user_agent": request.headers.get("User-Agent", ""),
             "origin": request.headers.get("Origin", ""),
@@ -596,7 +577,6 @@ def write_request_audit_log(response):
                 "suspicious_matches": suspicious_matches,
                 "content_type": request.headers.get("Content-Type", ""),
                 "request_body": _redact_text(request_payload_preview),
-                "response_body": _redact_text(response_body_preview),
                 "request_details": {
                     "query": _redact_value(dict(request.args)),
                     "json": _redact_value(request_json_payload),
@@ -605,11 +585,9 @@ def write_request_audit_log(response):
                     "content_length": request.content_length,
                 },
                 "response_details": {
-                    "content_type": response_content_type,
-                    "content_length": response.calculate_content_length(),
-                    "json": _redact_value(parsed_response_json),
+                    "content_type": response.headers.get("Content-Type", ""),
+                    "content_length": response.content_length,
                 },
-                "usage": system_usage,
                 "duration_ms": duration_ms,
                 "auth_user_id": auth_user_id,
                 "auth_wallet_address": auth_wallet_address,
@@ -617,7 +595,8 @@ def write_request_audit_log(response):
             }
         }
 
-        db.security_logs.insert_one(log_doc)
+        if not enqueue_audit(_persist_request_audit, log_doc):
+            logger.warning("Request audit queue unavailable or full")
     except Exception as e:
         logger.debug(f"Audit log write skipped: {e}")
 
