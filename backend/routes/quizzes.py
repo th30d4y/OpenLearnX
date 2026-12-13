@@ -1157,7 +1157,13 @@ def get_all_quizzes():
 
     try:
         db = get_db()
-        quizzes = list(db.quizzes.find())
+        try:
+            limit = min(max(int(request.args.get('limit', 100)), 1), 500)
+            skip = max(int(request.args.get('skip', 0)), 0)
+        except ValueError:
+            limit, skip = 100, 0
+        total_quizzes = db.quizzes.count_documents({})
+        quizzes = list(db.quizzes.find().skip(skip).limit(limit))
 
         for quiz in quizzes:
             if '_id' in quiz:
@@ -1166,7 +1172,8 @@ def get_all_quizzes():
         return jsonify({
             "success": True,
             "quizzes": quizzes,
-            "total": len(quizzes),
+            "total": total_quizzes,
+            "count": len(quizzes),
             "ai_available": True
         })
 

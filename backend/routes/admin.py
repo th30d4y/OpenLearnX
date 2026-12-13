@@ -1261,7 +1261,11 @@ def get_admin_courses():
     """Get all courses for admin management"""
     try:
         print("Fetching courses from database...")
-        courses = list(db.courses.find({}))
+        try:
+            course_limit = min(max(int(request.args.get("limit", 500)), 1), 1000)
+        except ValueError:
+            course_limit = 500
+        courses = list(db.courses.find({}).limit(course_limit))
         print(f"Found {len(courses)} courses")
 
         def normalize_title(value):
