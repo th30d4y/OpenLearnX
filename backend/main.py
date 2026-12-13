@@ -212,7 +212,7 @@ app.config.update(
     SECRET_KEY=_secret_key,
     MONGODB_URI=os.getenv('MONGODB_URI', 'mongodb://localhost:27017/'),
     WEB3_PROVIDER_URL=os.getenv('WEB3_PROVIDER_URL', 'http://127.0.0.1:8545'),
-    CONTRACT_ADDRESS=os.getenv('CONTRACT_ADDRESS', '0x739f0aCef964f87Bc7974D972a811f8417d74B4C'),
+    CONTRACT_ADDRESS=os.getenv('CONTRACT_ADDRESS', ''),
     DEPLOYER_PRIVATE_KEY=os.getenv('DEPLOYER_PRIVATE_KEY'),
     MINTER_PRIVATE_KEY=os.getenv('MINTER_PRIVATE_KEY'),
     ADMIN_TOKEN=_admin_token,
@@ -628,6 +628,8 @@ def initialize_services():
         logger.error(f"❌ Failed MongoService init: {e}")
 
     # Web3 Service with your Anvil configuration
+    if not app.config['CONTRACT_ADDRESS']:
+        logger.warning("CONTRACT_ADDRESS is not set; certificate minting is disabled")
     try:
         web3_service = Web3Service(app.config['WEB3_PROVIDER_URL'], app.config['CONTRACT_ADDRESS'])
         app.config['WEB3_SERVICE'] = web3_service
