@@ -295,6 +295,7 @@ export default function EnhancedExamInterface() {
       const submissionData = {
         exam_code: examCode,
         username: examSession.student_name,
+        session_id: examSession.session_id,
         code: code,
         language: selectedLanguage,
         problem_id: "problem_1"

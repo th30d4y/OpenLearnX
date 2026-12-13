@@ -140,6 +140,7 @@ export default function CodingExamPlatform() {
         localStorage.setItem('exam_session', JSON.stringify({
           exam_code: examId,
           student_name: participantName,
+          session_id: data.session_id,
           exam_info: data.exam_info,
           joined_at: new Date().toISOString(),
         }))
@@ -188,7 +189,12 @@ export default function CodingExamPlatform() {
       const response = await fetch(`${API_BASE}/api/exam/submit-solution`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code }),
+        body: JSON.stringify({
+          code,
+          exam_code: examId,
+          username: participantName,
+          session_id: JSON.parse(localStorage.getItem('exam_session') || '{}').session_id,
+        }),
       })
       const data = await response.json()
       if (data.success) {

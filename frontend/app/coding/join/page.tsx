@@ -44,6 +44,7 @@ export default function JoinExam() {
         localStorage.setItem('exam_session', JSON.stringify({
           exam_code: payload.exam_code,
           student_name: studentName,
+          session_id: data.session_id,
           exam_info: data.exam_info,
           joined_at: new Date().toISOString(),
         }))
