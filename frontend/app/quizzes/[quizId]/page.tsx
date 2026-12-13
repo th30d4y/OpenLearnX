@@ -60,13 +60,21 @@ export default function QuizTaking() {
     if (!quiz || !quiz.questions[currentQuestion]) return
     try {
       setShowAIHint(true)
-      const response = await fetch(`${API_BASE}/api/quizzes/ai-predict`, {
+      const current = quiz.questions[currentQuestion]
+      const choices = Object.fromEntries(current.options.map((option, index) => [String.fromCharCode(65 + index), option]))
+      const response = await fetch(`${API_BASE}/api/adaptive-quiz/predict`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question_text: quiz.questions[currentQuestion].question_text }),
+        body: JSON.stringify({ question_text: current.question_text, choices }),
       })
       const data = await response.json()
-      if (data.success) setAIPrediction(data.prediction)
+      if (data.success) {
+        const predicted = String(data.prediction?.llm_prediction ?? '')
+        setAIPrediction({
+          ...data.prediction,
+          predicted_answer: choices[predicted.trim().toUpperCase()] ?? predicted,
+        })
+      }
     } catch (err) {
       console.error('Failed to get AI hint:', err)
     }
