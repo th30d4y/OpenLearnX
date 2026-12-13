@@ -1,10 +1,11 @@
 'use client'
+import { backendBaseUrl } from '@/lib/backend-url'
 import React, { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { Brain, Trophy, ArrowRight, CheckCircle, XCircle, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
-const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
+const API_BASE = backendBaseUrl
 
 interface Question {
   question_id: string

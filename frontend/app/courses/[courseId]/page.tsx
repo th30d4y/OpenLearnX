@@ -1,5 +1,6 @@
 "use client"
 
+import { backendBaseUrl } from '@/lib/backend-url'
 import { useEffect, useState } from "react"
 import { useRouter, useParams } from "next/navigation"
 import { Loader2, Play, Clock, BookOpen, ChevronDown, ChevronRight, User, Users, CheckCircle } from "lucide-react"
@@ -9,7 +10,7 @@ import { useAuth } from "@/context/auth-context"
 import { CertificateModal } from "@/components/certificate-modal"
 import { Button } from "@/components/ui/button"
 
-const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
+const API_BASE = backendBaseUrl
 
 type Course = {
   id: string

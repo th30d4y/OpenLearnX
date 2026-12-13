@@ -1,4 +1,5 @@
 'use client'
+import { backendBaseUrl } from '@/lib/backend-url'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { CheckCircle, BarChart2, Code, Clock, AlertCircle, Loader2 } from 'lucide-react'
@@ -6,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
-const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
+const API_BASE = backendBaseUrl
 
 export default function CreateExam() {
   const [examData, setExamData] = useState({
