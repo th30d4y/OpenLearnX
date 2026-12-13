@@ -82,14 +82,14 @@ export default function LessonDetailPage() {
     try {
       
       // Fetch course details
-      const courseResponse = await api.get<Course>(`/api/courses/${courseId}?t=${Date.now()}`)
+      const courseResponse = await api.get<Course>(`/api/courses/${encodeURIComponent(courseId)}?t=${Date.now()}`)
       const courseData = courseResponse.data
       setCourse(courseData)
       const targetId = courseData.id || courseId
       setResolvedCourseId(targetId)
 
       // Fetch modules for the course
-      const modulesResponse = await fetch(`${API_BASE}/api/courses/${targetId}/modules`, {
+      const modulesResponse = await fetch(`${API_BASE}/api/courses/${encodeURIComponent(targetId)}/modules`, {
         headers: {
           'Content-Type': 'application/json'
         }
@@ -112,7 +112,7 @@ export default function LessonDetailPage() {
         let foundCurrentLesson: Lesson | null = null
         
         for (const module of modulesList) {
-          const lessonsResponse = await fetch(`${API_BASE}/api/modules/${module.id}/lessons`, {
+          const lessonsResponse = await fetch(`${API_BASE}/api/modules/${encodeURIComponent(module.id)}/lessons`, {
             headers: {
               'Content-Type': 'application/json'
             }
@@ -144,7 +144,7 @@ export default function LessonDetailPage() {
           setCurrentLesson(foundCurrentLesson)
         } else if (lessonId) {
           toast.error("Lesson not found")
-          router.replace(`/courses/${targetId}`)
+          router.replace(`/courses/${encodeURIComponent(targetId)}`)
         }
       } else {
         throw new Error('Failed to fetch modules')
@@ -201,7 +201,7 @@ export default function LessonDetailPage() {
       <div className="flex flex-col justify-center items-center min-h-screen bg-white text-gray-700">
         <p className="text-lg mb-4">Lesson not found.</p>
         <button 
-          onClick={() => router.push(`/courses/${courseId}`)}
+          onClick={() => router.push(`/courses/${encodeURIComponent(courseId)}`)}
           className="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700"
         >
           Back to Course
