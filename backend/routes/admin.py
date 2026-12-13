@@ -722,6 +722,15 @@ def update_user_admin(user_id):
         update_data = {k: data[k] for k in allowed if k in data}
         if "email" in update_data:
             update_data["email"] = str(update_data["email"]).strip().lower()
+        # Same validation as the dedicated /role and /status endpoints
+        if "role" in update_data:
+            update_data["role"] = str(update_data["role"]).strip().lower()
+            if update_data["role"] not in {"student", "instructor", "admin"}:
+                return jsonify({"error": "Invalid role"}), 400
+        if "status" in update_data:
+            update_data["status"] = str(update_data["status"]).strip().lower()
+            if update_data["status"] not in {"active", "suspended", "banned", "restricted"}:
+                return jsonify({"error": "Invalid status"}), 400
         if len(update_data) == 0:
             return jsonify({"error": "No updatable fields provided"}), 400
 
