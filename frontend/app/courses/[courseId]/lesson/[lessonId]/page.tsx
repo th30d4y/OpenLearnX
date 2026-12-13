@@ -1,5 +1,6 @@
 "use client"
 
+import { CourseBreadcrumbs } from "@/components/course-breadcrumbs"
 import { useEffect, useState } from "react"
 import { useRouter, useParams } from "next/navigation"
 import { toast } from "react-hot-toast"
@@ -218,6 +219,7 @@ export default function LessonDetailPage() {
         activeLessonId={lessonId}
       />
       <main className="flex-grow p-8 max-w-4xl mx-auto w-full">
+        <CourseBreadcrumbs courseId={course.id} courseTitle={course.title} lessonTitle={currentLesson.title} />
         <LessonViewer
           courseId={course.id}
           lessonId={lessonId}

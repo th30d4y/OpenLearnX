@@ -1,5 +1,6 @@
 "use client"
 
+import { CourseBreadcrumbs } from "@/components/course-breadcrumbs"
 import { useEffect, useState } from "react"
 import { useRouter, useParams } from "next/navigation"
 import { Loader2, Play, Clock, BookOpen, ChevronDown, ChevronRight, User, Users, CheckCircle } from "lucide-react"
@@ -347,6 +348,7 @@ export default function CoursePage() {
       <header className="border-b border-border bg-card">
         <div className="w-full px-6 sm:px-8 lg:px-12 py-5 flex flex-wrap items-center justify-between gap-3">
           <div>
+            <CourseBreadcrumbs courseId={course.id} courseTitle={course.title} />
             <h1 className="text-2xl font-semibold text-card-foreground">{course.title}</h1>
             <p className="text-sm text-muted-foreground">by {course.mentor || "OpenLearnX Instructor"}</p>
           </div>
