@@ -18,6 +18,11 @@ interface ExecutionResult {
   timestamp: string
 }
 
+interface HistoryEntry {
+  code: string
+  result: ExecutionResult
+}
+
 interface Language {
   id: string
   name: string
@@ -46,7 +51,7 @@ export default function RealCompilerInterface() {
   const [languages, setLanguages] = useState<Language[]>([])
   const [isExecuting, setIsExecuting] = useState(false)
   const [executionResult, setExecutionResult] = useState<ExecutionResult | null>(null)
-  const [executionHistory, setExecutionHistory] = useState<ExecutionResult[]>([])
+  const [executionHistory, setExecutionHistory] = useState<HistoryEntry[]>([])
 
   useEffect(() => { fetchSupportedLanguages() }, [])
 
@@ -103,10 +108,12 @@ export default function RealCompilerInterface() {
         body: JSON.stringify({ code, language: selectedLanguage, input }),
       })
       const result = await response.json()
+      if (result.execution_id) {
+        setExecutionHistory(prev => [{ code, result }, ...prev.slice(0, 9)])
+      }
       if (result.success) {
         setOutput(result.output || result.error || 'No output')
         setExecutionResult(result)
-        setExecutionHistory(prev => [result, ...prev.slice(0, 9)])
       } else {
         setOutput(`Error: ${result.error}`)
       }
@@ -125,6 +132,9 @@ export default function RealCompilerInterface() {
         body: JSON.stringify({ language: selectedLanguage }),
       })
       const result = await response.json()
+      if (result.execution_id) {
+        setExecutionHistory(prev => [{ code, result }, ...prev.slice(0, 9)])
+      }
       if (result.success) { setOutput(result.output); alert('Compiler test successful!') }
       else setOutput(`Test failed: ${result.error}`)
     } catch (error) {
@@ -282,14 +292,20 @@ export default function RealCompilerInterface() {
               <div className="rounded-xl border border-border bg-card p-5 space-y-3">
                 <Label className="font-semibold text-card-foreground">Execution History</Label>
                 <div className="space-y-1.5 max-h-44 overflow-y-auto">
-                  {executionHistory.map(result => (
+                  {executionHistory.map(({ code: previousCode, result }) => (
                     <button
                       key={result.execution_id}
                       className="w-full flex items-center justify-between p-2.5 rounded-lg border border-border bg-muted/30 hover:bg-muted/60 text-sm text-left"
-                      onClick={() => { setOutput(result.output || result.error); setExecutionResult(result) }}
+                      onClick={() => {
+                        setSelectedLanguage(result.language)
+                        setCode(previousCode)
+                        setOutput(result.output || result.error)
+                        setExecutionResult(result)
+                      }}
                     >
                       <div>
                         <span className="font-medium text-foreground capitalize">{result.language}</span>
+                          <span className="text-xs text-muted-foreground">{result.success ? "Succeeded" : "Failed"}</span>
                         <span className="text-muted-foreground ml-2 text-xs">{new Date(result.timestamp).toLocaleTimeString()}</span>
                       </div>
                       <div className="flex items-center gap-2">
