@@ -5,6 +5,7 @@ import uuid
 import random
 import string
 from datetime import datetime, timedelta
+from werkzeug.exceptions import BadRequest
 from flask import Flask, jsonify, request, make_response, g
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager, jwt_required, get_jwt_identity, create_access_token
@@ -443,6 +444,15 @@ def _redact_text(text):
     if not text:
         return text
     return _SENSITIVE_TEXT_RE.sub(lambda m: m.group(1) + '"[redacted]"', text)
+
+
+@app.before_request
+def reject_malformed_json():
+    if request.path.startswith("/api/") and request.method in ("POST", "PUT", "PATCH", "DELETE") and request.is_json:
+        try:
+            request.get_json()
+        except BadRequest:
+            return jsonify({"error": "Malformed JSON request body"}), 400
 
 
 @app.before_request
