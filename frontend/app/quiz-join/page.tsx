@@ -5,6 +5,7 @@ import { Users, Lock, Globe, Search, Play, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { getToken } from '@/lib/api'
 
 const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
 
@@ -45,7 +46,7 @@ export default function QuizJoinPage() {
     if (!username.trim()) { alert('Please enter your username'); return }
     setLoading(true)
     try {
-      const token = localStorage.getItem('openlearnx_jwt_token') || localStorage.getItem('openlearnx_token')
+      const token = getToken()
       const storedUser = JSON.parse(localStorage.getItem('openlearnx_user') || 'null')
       const headers: Record<string, string> = { 'Content-Type': 'application/json' }
       if (token) headers.Authorization = `Bearer ${token}`

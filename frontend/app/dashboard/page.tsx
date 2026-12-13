@@ -26,7 +26,7 @@ import {
   Flame,
   Upload
 } from "lucide-react"
-import api from "@/lib/api"
+import api, { getToken } from "@/lib/api"
 
 type ActivityData = {
   id: string
@@ -233,7 +233,7 @@ export default function DashboardPage() {
 
   const handleProfileUpdate = async () => {
     try {
-      const token = localStorage.getItem("openlearnx_jwt_token") || localStorage.getItem("openlearnx_token")
+      const token = getToken()
       if (!token) {
         toast.error("Not authenticated")
         return
@@ -285,7 +285,7 @@ export default function DashboardPage() {
 
     setIsUploadingImage(true)
     try {
-      const token = localStorage.getItem("openlearnx_jwt_token") || localStorage.getItem("openlearnx_token")
+      const token = getToken()
       if (!token) {
         toast.error("Not authenticated")
         return

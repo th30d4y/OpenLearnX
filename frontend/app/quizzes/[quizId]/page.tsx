@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { Brain, CheckCircle, XCircle, Sparkles, AlertCircle, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { getToken } from '@/lib/api'
 
 const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
 
@@ -81,7 +82,7 @@ export default function QuizTaking() {
     if (unanswered.length > 0 && !confirm(`You have ${unanswered.length} unanswered questions. Submit anyway?`)) return
     setSubmitting(true)
     try {
-      const token = localStorage.getItem('openlearnx_jwt_token') || localStorage.getItem('openlearnx_token')
+      const token = getToken()
       const storedUser = JSON.parse(localStorage.getItem('openlearnx_user') || 'null')
       const response = await fetch(`${API_BASE}/api/quizzes/${quizId}/submit`, {
         method: 'POST',

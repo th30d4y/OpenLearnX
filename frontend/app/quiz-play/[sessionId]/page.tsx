@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { Brain, Trophy, ArrowRight, CheckCircle, XCircle, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { getToken } from '@/lib/api'
 
 const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
 
@@ -51,7 +52,7 @@ export default function QuizPlayPage() {
   const fetchNextQuestion = async () => {
     try {
       setLoading(true)
-      const token = localStorage.getItem('openlearnx_jwt_token') || localStorage.getItem('openlearnx_token')
+      const token = getToken()
       const response = await fetch(`${API_BASE}/api/quizzes/session/${sessionId}/next-question`, {
         headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       })
@@ -101,7 +102,7 @@ export default function QuizPlayPage() {
     if (!selectedAnswer || !currentQuestion) return
     try {
       setLoading(true)
-      const token = localStorage.getItem('openlearnx_jwt_token') || localStorage.getItem('openlearnx_token')
+      const token = getToken()
       const storedUser = JSON.parse(localStorage.getItem('openlearnx_user') || 'null')
       const response = await fetch(`${API_BASE}/api/quizzes/session/${sessionId}/submit-answer`, {
         method: 'POST',
