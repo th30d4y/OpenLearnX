@@ -12,9 +12,11 @@ class WalletService:
     def verify_wallet_signature(self, wallet_address, signature, message):
         """Verify wallet signature for authentication"""
         try:
-            # Recover the address from signature
-            message_hash = Web3.keccak(text=message)
-            recovered_address = self.w3.eth.account.recover_message_hash(message_hash, signature=signature)
+            # Recover the address from an EIP-191 personal_sign signature
+            from eth_account.messages import encode_defunct
+            recovered_address = self.w3.eth.account.recover_message(
+                encode_defunct(text=message), signature=signature
+            )
             
             return recovered_address.lower() == wallet_address.lower()
         except Exception as e:
