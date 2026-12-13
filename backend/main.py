@@ -777,7 +777,7 @@ def wallet_login():
         return jsonify({'status': 'ok'})
 
     try:
-        data = request.json or {}
+        data = request.get_json(silent=True) or {}
         address = (data.get('address') or '').strip()
         signature = (data.get('signature') or '').strip()
         message = (data.get('message') or '').strip()

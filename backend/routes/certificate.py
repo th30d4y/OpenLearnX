@@ -274,7 +274,7 @@ def mint_certificate():
         print("="*70)
         
         # Get and validate request data
-        data = request.json
+        data = request.get_json(silent=True) or {}
         if not data:
             return jsonify({"error": "Request data required"}), 400
         

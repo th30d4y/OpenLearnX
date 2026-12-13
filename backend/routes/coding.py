@@ -32,7 +32,7 @@ def secure_execution_required(f):
 def start_coding_session():
     """Start a secure coding session"""
     try:
-        data = request.json
+        data = request.get_json(silent=True) or {}
         course_id = data.get('course_id')
         lesson_id = data.get('lesson_id')
         
@@ -76,7 +76,7 @@ def start_coding_session():
 def execute_code():
     """Execute code securely in isolated environment"""
     try:
-        data = request.json
+        data = request.get_json(silent=True) or {}
         code = data.get('code')
         language = data.get('language', 'python')
         test_cases = data.get('test_cases', [])
@@ -170,7 +170,7 @@ def execute_code():
 def submit_coding_test():
     """Submit coding test for evaluation"""
     try:
-        data = request.json
+        data = request.get_json(silent=True) or {}
         code = data.get('code')
         problem_id = data.get('problem_id')
         

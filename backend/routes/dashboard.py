@@ -633,7 +633,7 @@ def set_username():
                 "auth_required": True
             }), 401
         
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         username = data.get('username', '').strip()
         
         if not username or len(username) < 3:
@@ -704,7 +704,7 @@ def update_profile():
                 "auth_required": True
             }), 401
         
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         display_name = data.get('display_name', '').strip()
         
         if not display_name:

@@ -39,7 +39,7 @@ def create_exam():
     try:
         print(f"Received create-exam request")
         
-        data = request.json
+        data = request.get_json(silent=True) or {}
         print(f"Request data: {data}")
         
         if not data:
@@ -179,7 +179,7 @@ def join_exam():
         print(f"🔍 Raw request data: {request.data}")
         print(f"🔍 Content-Type: {request.headers.get('Content-Type')}")
         
-        data = request.json
+        data = request.get_json(silent=True) or {}
         print(f"🔍 Parsed JSON data: {data}")
         
         if not data:
@@ -304,7 +304,7 @@ def start_exam():
         return response
     
     try:
-        data = request.json
+        data = request.get_json(silent=True) or {}
         exam_code = data.get('exam_code')
         
         print(f"📝 Start exam request - Code: {exam_code}")
@@ -368,7 +368,7 @@ def submit_solution():
         
         # Try to get JSON data
         try:
-            data = request.get_json()
+            data = request.get_json(silent=True) or {}
             print(f"🔍 Parsed JSON data: {data}")
         except Exception as json_error:
             print(f"🔍 JSON parsing error: {json_error}")
@@ -852,7 +852,7 @@ def remove_participant():
         return response
     
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         exam_code = data.get('exam_code', '').upper()
         participant_name = data.get('participant_name', '')
         
@@ -886,7 +886,7 @@ def stop_exam():
         return response
     
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         exam_code = data.get('exam_code', '').upper()
         
         if not exam_code:
@@ -923,7 +923,7 @@ def upload_question():
         return response
     
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         exam_code = data.get('exam_code', '').upper()
         question_data = data.get('question', {})
         
@@ -1010,7 +1010,7 @@ def update_duration():
         return response
     
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         exam_code = data.get('exam_code', '').upper()
         duration_minutes = data.get('duration_minutes', 0)
         
@@ -1068,12 +1068,12 @@ def debug_join_data():
         return jsonify({"error": "Not found"}), 404
 
     print(f"🔍 Raw request data: {request.data}")
-    print(f"🔍 Request JSON: {request.json}")
+    print(f"🔍 Request JSON: {request.get_json(silent=True)}")
     print(f"🔍 Content-Type: {request.headers.get('Content-Type')}")
     
     return jsonify({
         "received_raw": request.data.decode() if request.data else None,
-        "received_json": request.json,
+        "received_json": request.get_json(silent=True),
         "content_type": request.headers.get('Content-Type'),
         "success": True
     })
