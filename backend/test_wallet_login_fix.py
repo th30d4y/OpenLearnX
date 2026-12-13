@@ -40,6 +40,13 @@ with patch("pymongo.MongoClient", return_value=MagicMock(openlearnx=mock_db)):
         app = _main_mod.app
         # Patch get_db to return our mock
         _main_mod.get_db = lambda: mock_db
+        # routes/auth.py uses its own module-global db (get_database()),
+        # not main.get_db(), so point it at the same mock and make the
+        # single-use nonce consumption succeed for the valid-signature case.
+        import routes.auth as _auth_mod
+        _auth_mod.db = mock_db
+        mock_db.users.insert_one.return_value.inserted_id = "test-user-id"
+        mock_db.auth_nonces.find_one_and_delete.return_value = {"nonce": "issued"}
 
 client = app.test_client()
 
@@ -103,7 +110,9 @@ check("second garbage signature → 401  (was 200 before fix)", r, 401)
 if ETH_OK:
     acct = Account.create()
     real_address = acct.address
-    real_message = f"Sign this message to authenticate with OpenLearnX:\n\nAddress: {real_address}\nNonce: {secrets.token_hex(8)}"
+    # /auth/verify requires a server-issued UUID nonce (single-use);
+    # the mock db above makes find_one_and_delete succeed for it.
+    real_message = f"Sign this message to authenticate with OpenLearnX:\n\nAddress: {real_address}\nNonce: {uuid.uuid4()}"
     signed = acct.sign_message(encode_defunct(text=real_message))
     real_sig = signed.signature.hex()
 

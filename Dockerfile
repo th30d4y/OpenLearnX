@@ -68,9 +68,10 @@ COPY --from=frontend-builder /usr/local/bin/node /usr/local/bin/node
 
 # Python virtualenv without build-essential or runtime pip
 COPY --from=backend-builder /opt/venv /opt/venv
-RUN rm -rf /opt/venv/lib/python3.12/site-packages/pip* \
-           /usr/local/lib/python3.12/site-packages/pip* \
-           /usr/local/lib/python3.12/ensurepip
+RUN rm -rf /opt/venv/lib/python3.*/site-packages/pip* \
+           /opt/venv/lib/python3.*/ensurepip \
+           /usr/local/lib/python3.*/site-packages/pip* \
+           /usr/local/lib/python3.*/ensurepip
 
 WORKDIR /app
 
