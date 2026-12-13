@@ -5,6 +5,7 @@ import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Calendar, User, BookOpen, Wallet, Award, Share2, Download, CheckCircle, AlertCircle } from "lucide-react"
 import { toast } from "react-hot-toast"
+import { escapeHtml } from "@/lib/escape-html"
 
 const API_BASE = backendBaseUrl
 
@@ -140,7 +141,7 @@ export default function CertificatePage() {
         <!DOCTYPE html>
         <html>
         <head>
-          <title>Certificate - ${studentName}</title>
+          <title>Certificate - ${escapeHtml(studentName)}</title>
           <meta charset="UTF-8">
           <style>
             @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter:wght@400;500;600&display=swap');
@@ -229,10 +230,10 @@ export default function CertificatePage() {
             
             <div style="font-size: 18px; color: #6b7280; margin-bottom: 30px;">This is to certify that</div>
             
-            <div class="student-name">${studentName}</div>
+            <div class="student-name">${escapeHtml(studentName)}</div>
             
             <div style="font-size: 18px; color: #6b7280; margin-bottom: 20px;">has successfully completed the course</div>
-            <div class="course-title">"${courseTitle}"</div>
+            <div class="course-title">"${escapeHtml(courseTitle)}"</div>
             
             <div style="font-size: 16px; color: #374151; margin: 20px 0;">
               ✅ Completed on: ${completionDate.toLocaleDateString('en-US', { 
@@ -244,12 +245,12 @@ export default function CertificatePage() {
             
             <div class="mentor-section">
               <div style="width: 200px; height: 2px; background: #6b7280; margin: 0 auto 10px auto;"></div>
-              <div class="mentor-name">${instructorName}</div>
+              <div class="mentor-name">${escapeHtml(instructorName)}</div>
               <div style="font-size: 14px; color: #6b7280; margin-top: 5px;">Course Instructor</div>
             </div>
             
             <div class="cert-id">
-              <strong>Certificate ID: ${certificate.certificate_id}</strong><br>
+              <strong>Certificate ID: ${escapeHtml(certificate.certificate_id)}</strong><br>
               OpenLearnX Learning Platform<br>
               <span style="color: #7c3aed;">🔒 Blockchain Verified Completion</span>
             </div>
