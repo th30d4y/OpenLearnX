@@ -29,12 +29,12 @@ The code execution platform now supports **20+ programming languages** with comp
 | **Java** | `java` | 12s | 256MB | `javac` | `java -cp` |
 | **Go** | `go` | 14s | 256MB | `go build` | `./program` |
 | **Rust** | `rust` | 20s | 512MB | `rustc -O` | `./program` |
-| **Kotlin** | `kt` | 15s | 256MB | `kotlinc` | `java -jar` |
 | **Swift** | `swift` | 15s | 256MB | `swiftc -O` | `./program` |
 | **TypeScript** | `ts` | 10s | 256MB | `tsc` | `node` |
 | **C#** | `cs`, `csharp` | 15s | 512MB | `dotnet build` | `dotnet` |
-| **Scala** | `scala` | 15s | 256MB | `scalac` | `scala` |
-| **Groovy** | `groovy` | 12s | 256MB | `groovy` | `groovy` |
+| **Groovy** | `groovy` | 12s | 256MB | none | `groovy` |
+
+> Kotlin and Scala are not offered: their toolchains cannot be installed inside the network-less, read-only sandbox, and no prebuilt image is configured.
 
 ---
 

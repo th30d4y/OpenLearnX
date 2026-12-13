@@ -151,15 +151,6 @@ class RealCompilerService:
                 "memory_limit": "512m",
                 "cpu_limit": 0.8,
             },
-            "kotlin": {
-                "image": "openjdk:17-alpine",
-                "file_name": "code.kt",
-                "compile_command": "apt-get update && apt-get install -y kotlin && kotlinc /workspace/code.kt -include-runtime -d /workspace/program.jar",
-                "run_command": "java -jar /workspace/program.jar",
-                "timeout": 15,
-                "memory_limit": "256m",
-                "cpu_limit": 0.6,
-            },
             "swift": {
                 "image": "swift:5.9-alpine",
                 "file_name": "code.swift",
@@ -187,19 +178,12 @@ class RealCompilerService:
                 "memory_limit": "512m",
                 "cpu_limit": 0.7,
             },
-            "scala": {
-                "image": "openjdk:17-alpine",
-                "file_name": "code.scala",
-                "compile_command": "apt-get update && apt-get install -y scala && scalac /workspace/code.scala",
-                "run_command": "scala -cp /workspace code",
-                "timeout": 15,
-                "memory_limit": "256m",
-                "cpu_limit": 0.6,
-            },
             "groovy": {
-                "image": "openjdk:17-alpine",
+                # Official image with Groovy preinstalled: sandbox containers run with
+                # no network and a read-only root, so nothing can be installed at run time.
+                "image": "groovy:4.0-jdk17",
                 "file_name": "code.groovy",
-                "compile_command": "apt-get update && apt-get install -y groovy",
+                "compile_command": None,
                 "run_command": "groovy /workspace/code.groovy",
                 "timeout": 12,
                 "memory_limit": "256m",
