@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { X, Download, Share2, Award, Calendar, User, BookOpen, Wallet, CheckCircle } from "lucide-react"
 import { toast } from "react-hot-toast"
+import { useAuth } from "@/context/auth-context"
 
 const API_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000").replace(/\/+$/, "")
 
@@ -44,6 +45,7 @@ export function CertificateModal({
   const [userName, setUserName] = useState("")
   const [certificate, setCertificate] = useState<Certificate | null>(null)
   const [loading, setLoading] = useState(false)
+  const { token } = useAuth()
 
   if (!isOpen) return null
 
@@ -61,6 +63,7 @@ export function CertificateModal({
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...(token && { Authorization: `Bearer ${token}` }),
         },
         body: JSON.stringify({
           user_name: userName.trim(),

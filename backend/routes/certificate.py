@@ -287,18 +287,13 @@ def mint_certificate():
         print(f"🎓 STUDENT NAME (PROPERLY FORMATTED): '{student_entered_name}'")
         print(f"📚 COURSE ID: '{data['course_id']}'")
         
-        # Get user ID and wallet information
-        user_id = data.get('user_id', f'user_{student_entered_name.replace(" ", "_")}_{int(time.time())}')
-        wallet_address = None
+        # Authentication is required; the identity always comes from the token
         auth_header = request.headers.get('Authorization', '')
-        
-        if auth_header.startswith('Bearer '):
-            token = auth_header.replace('Bearer ', '')
-            token_user_id, token_wallet = get_user_from_token(token)
-            if token_user_id:
-                user_id = token_user_id
-            if token_wallet:
-                wallet_address = token_wallet
+        if not auth_header.startswith('Bearer '):
+            return jsonify({"error": "Authentication required"}), 401
+        user_id, wallet_address = get_user_from_token(auth_header[len('Bearer '):].strip())
+        if not user_id:
+            return jsonify({"error": "Invalid or expired token"}), 401
         
         # Create REAL wallet ID
         wallet_id = wallet_address or data.get('wallet_id', f'0x{secrets.token_hex(20)}')
@@ -318,6 +313,16 @@ def mint_certificate():
         if not isolated_database_test(db):
             return jsonify({"error": "Database operations failed"}), 500
         
+        # The user must have completed every lesson of the course
+        progress = db.user_courses.find_one({"user_id": user_id, "course_id": data['course_id']}) or {}
+        done = len(progress.get("lessons_completed", []))
+        course_doc = db.courses.find_one({"id": data['course_id']}) or {}
+        total = sum(len(m.get("lessons", [])) for m in course_doc.get("modules", []))
+        if not total:
+            total = db.lessons.count_documents({"course_id": data['course_id']})
+        if not total or done < total:
+            return jsonify({"error": "Course not completed"}), 403
+
         # One certificate per user and course
         existing = db.certificates.find_one({
             "user_id": user_id,
