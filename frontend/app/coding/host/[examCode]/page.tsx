@@ -275,7 +275,7 @@ export default function EnhancedHostPanel() {
 
       const res = await fetch(`${API_BASE}/api/exam/upload-question`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Host-Token': localStorage.getItem(`exam_host_token:${examCode}`) || '' },
         body: JSON.stringify({ 
           exam_code: examCode, 
           question: enhancedQuestion 
@@ -358,7 +358,7 @@ export default function EnhancedHostPanel() {
     try {
       const res = await fetch(`${API_BASE}/api/exam/start-exam`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Host-Token': localStorage.getItem(`exam_host_token:${examCode}`) || '' },
         body: JSON.stringify({ exam_code: examCode })
       })
       const data = await res.json()
@@ -381,7 +381,7 @@ export default function EnhancedHostPanel() {
     try {
       const res = await fetch(`${API_BASE}/api/exam/stop-exam`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Host-Token': localStorage.getItem(`exam_host_token:${examCode}`) || '' },
         body: JSON.stringify({ exam_code: examCode })
       })
       const data = await res.json()

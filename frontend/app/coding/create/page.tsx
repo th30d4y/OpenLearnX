@@ -48,6 +48,7 @@ export default function CreateExam() {
       if (data.success) {
         const participantCode = data.exam_code
         const databaseId = data.exam_id
+        if (data.host_token) localStorage.setItem(`exam_host_token:${participantCode}`, data.host_token)
         if (!participantCode) { setError('Backend did not return exam_code. Check backend logs.'); return }
         setResult(`Exam created! Share code with participants: ${participantCode}`)
         localStorage.setItem('created_exam', JSON.stringify({

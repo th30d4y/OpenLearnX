@@ -2,6 +2,9 @@ from flask import Blueprint, request, jsonify, session, current_app
 import uuid
 import random
 import secrets
+import hashlib
+import hmac
+from functools import wraps
 import string
 from datetime import datetime, timedelta
 from pymongo import MongoClient
@@ -25,6 +28,27 @@ def generate_exam_code():
         code = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(6))
         if not db.exams.find_one({"exam_code": code}):
             return code
+
+def _hash_host_token(token):
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+def host_required(f):
+    """Require the exam's host token (X-Host-Token header) for host-only routes."""
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        if request.method == "OPTIONS":
+            return f(*args, **kwargs)
+        body = request.get_json(silent=True) or {}
+        exam_code = str(kwargs.get("exam_code") or body.get("exam_code") or "").upper()
+        token = request.headers.get("X-Host-Token", "")
+        if not exam_code or not token:
+            return jsonify({"success": False, "error": "Host authentication required"}), 401
+        exam = get_db().exams.find_one({"exam_code": exam_code}, {"host_token_hash": 1})
+        stored = (exam or {}).get("host_token_hash")
+        if not exam or not stored or not hmac.compare_digest(stored, _hash_host_token(token)):
+            return jsonify({"success": False, "error": "Invalid host token"}), 403
+        return f(*args, **kwargs)
+    return wrapper
 
 @bp.route("/create-exam", methods=["POST", "OPTIONS"])
 def create_exam():
@@ -65,9 +89,11 @@ def create_exam():
             print(f"Using problem_id: {data.get('problem_id')}")
         
         exam_code = generate_exam_code()
+        host_token = secrets.token_urlsafe(32)
         
         exam = {
             "exam_code": exam_code,
+            "host_token_hash": _hash_host_token(host_token),
             "title": data.get('title'),
             "host_name": data.get('host_name'),
             "created_at": datetime.now(),
@@ -148,6 +174,7 @@ def create_exam():
             "success": True,
             "exam_code": exam_code,
             "exam_id": str(result.inserted_id),
+            "host_token": host_token,
             "message": f"Exam created successfully! Share code: {exam_code}",
             "exam_details": {
                 "title": exam['title'],
@@ -294,6 +321,7 @@ def join_exam():
         return jsonify({"error": f"Failed to join exam: {str(e)}"}), 500
 
 @bp.route("/start-exam", methods=["POST", "OPTIONS"])
+@host_required
 def start_exam():
     """Host starts the exam"""
     if request.method == "OPTIONS":
@@ -685,6 +713,7 @@ def get_exam_problem(exam_code):
         return jsonify({"error": str(e)}), 500
 
 @bp.route("/host-dashboard/<exam_code>", methods=["GET", "OPTIONS"])
+@host_required
 def get_host_dashboard(exam_code):
     """Get comprehensive host dashboard data"""
     if request.method == "OPTIONS":
@@ -842,6 +871,7 @@ def get_participants(exam_code):
         return jsonify({"success": False, "error": str(e)}), 500
 
 @bp.route('/remove-participant', methods=['POST', 'OPTIONS'])
+@host_required
 def remove_participant():
     """Remove a participant from an exam (host only)"""
     if request.method == "OPTIONS":
@@ -876,6 +906,7 @@ def remove_participant():
         return jsonify({"success": False, "error": str(e)}), 500
 
 @bp.route('/stop-exam', methods=['POST', 'OPTIONS'])
+@host_required
 def stop_exam():
     """Stop an exam early (host only)"""
     if request.method == "OPTIONS":
@@ -913,6 +944,7 @@ def stop_exam():
         return jsonify({"success": False, "error": str(e)}), 500
 
 @bp.route('/upload-question', methods=['POST', 'OPTIONS'])
+@host_required
 def upload_question():
     """Host uploads a custom question to their exam"""
     if request.method == "OPTIONS":
@@ -1000,6 +1032,7 @@ def upload_question():
         return jsonify({"success": False, "error": f"Server error: {str(e)}"}), 500
 
 @bp.route('/update-duration', methods=['POST', 'OPTIONS'])
+@host_required
 def update_duration():
     """Update exam duration (host only, before exam starts)"""
     if request.method == "OPTIONS":

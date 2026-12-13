@@ -108,6 +108,7 @@ export default function CodingExamPlatform() {
       if (data.success) {
         const participantCode = data.exam_code
         const databaseId = data.exam_id
+        if (data.host_token) localStorage.setItem(`exam_host_token:${participantCode}`, data.host_token)
         setExamId(participantCode)
         setExamInfo({ title: 'String Capitalizer Challenge', status: 'waiting' })
         localStorage.setItem('host_exam', JSON.stringify({
@@ -157,7 +158,7 @@ export default function CodingExamPlatform() {
     try {
       const response = await fetch(`${API_BASE}/api/exam/start-exam`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Host-Token': localStorage.getItem(`exam_host_token:${examId}`) || '' },
         body: JSON.stringify({ exam_code: examId }),
       })
       const data = await response.json()
