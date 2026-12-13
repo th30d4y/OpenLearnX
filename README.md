@@ -138,6 +138,7 @@ OpenLearnX is published as an official multi-service container image on GitHub C
 
 The Compose stack starts MongoDB and Redis with the application. The Nginx proxy forwards `/api/` to Flask and serves the standalone Next.js frontend on the same origin. Build the backend-only image from the repository root with `docker build -f backend/Dockerfile .` so Docker can read the root dependency file.
 
+For scheduled MongoDB backups, see the [backup guide](docs/mongodb-backups.md).
 
 ### Pull from GHCR
 
