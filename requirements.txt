@@ -26,7 +26,7 @@ Flask-JWT-Extended==4.7.4
 frozenlist==1.8.0
 gunicorn==27.0.1
 hexbytes==2.0.0
-idna==3.21
+idna==3.22
 itsdangerous==2.2.0
 Jinja2==3.1.6
 joblib==1.6.0
@@ -41,14 +41,14 @@ pycryptodome>=4.7.0,<5
 pydantic==2.14.4
 pydantic_core==2.50.5
 PyJWT==2.15.1
-pymongo==4.20.2
+pymongo==4.20.3
 python-dateutil==4.0.0
 python-dotenv==1.2.4
 pyunormalize==18.0.0
-regex==2026.12.2
+regex==2026.12.10
 requests==2.34.2
 rlp==5.0.0
-scikit-learn==1.9.1
+scikit-learn==1.10.0
 scipy==1.18.1
 setuptools==84.2.1
 six==1.17.0
