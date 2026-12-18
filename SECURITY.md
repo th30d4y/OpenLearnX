@@ -8,12 +8,6 @@ Send detailed vulnerability reports to:
 
 Email: support@w4nn4d13.in
 
-OpenPGP Fingerprint:
-`DEBE5591C54E947279C14A6BF53D272DA9ADAF98`
-
-Public Key:
-https://keys.openpgp.org/vks/v1/by-fingerprint/DEBE5591C54E947279C14A6BF53D272DA9ADAF98
-
 Alternatively, you may submit your report through our official advisory channel (if available).
 
 ### Guidelines for Reporting
