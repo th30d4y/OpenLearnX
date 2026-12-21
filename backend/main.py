@@ -729,10 +729,12 @@ def get_db():
 
 
 def ensure_indexes():
-    """Create non-unique indexes for the fields the routes filter on.
+    """Create indexes for the fields the routes filter on.
 
-    Non-unique on purpose: existing data may already contain duplicates, and
-    create_index is a no-op when the index exists.
+    Non-unique on purpose for the specs below: existing data may already
+    contain duplicates, and create_index is a no-op when the index exists.
+    The user_profiles.username_normalized index added after the loop is the
+    one exception: it must be unique (partial, see below).
     """
     database = get_db()
     if database is None:
@@ -752,6 +754,22 @@ def ensure_indexes():
             database[collection].create_index(keys, background=True)
         except Exception as e:
             logger.warning(f"Could not create index {keys} on {collection}: {e}")
+
+    # Unique, partial on string values so profiles without a username are
+    # not indexed. This is what makes concurrent username claims race-safe;
+    # the /set-username route also ensures it lazily. Creation can fail if
+    # legacy data already contains case-variant duplicates, in which case
+    # the route-level normalised check still applies.
+    try:
+        database["user_profiles"].create_index(
+            "username_normalized",
+            unique=True,
+            partialFilterExpression={"username_normalized": {"$type": "string"}},
+            background=True,
+            name="uniq_username_normalized",
+        )
+    except Exception as e:
+        logger.warning(f"Could not create unique username index: {e}")
 
 
 try:

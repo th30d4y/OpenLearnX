@@ -38,8 +38,11 @@ with patch("pymongo.MongoClient", return_value=MagicMock(openlearnx=mock_db)):
         # Import just enough of main to get the Flask app
         import main as _main_mod
         app = _main_mod.app
-        # Patch get_db to return our mock
+        # Patch get_db to return our mock (main and the auth blueprint each
+        # hold their own database handle, so both must point at the mock).
         _main_mod.get_db = lambda: mock_db
+        import routes.auth as _auth_routes
+        _auth_routes.db = mock_db
 
 client = app.test_client()
 
@@ -103,7 +106,12 @@ check("second garbage signature → 401  (was 200 before fix)", r, 401)
 if ETH_OK:
     acct = Account.create()
     real_address = acct.address
-    real_message = f"Sign this message to authenticate with OpenLearnX:\n\nAddress: {real_address}\nNonce: {secrets.token_hex(8)}"
+    # The signed message must carry a server-issued nonce (single-use), so
+    # request one the same way a real wallet client would.
+    nonce_resp = client.post("/api/auth/nonce",
+                             data=json.dumps({"wallet_address": real_address}),
+                             content_type="application/json")
+    real_message = nonce_resp.get_json()["message"]
     signed = acct.sign_message(encode_defunct(text=real_message))
     real_sig = signed.signature.hex()
 

@@ -3,7 +3,7 @@ Control-flow test for GHSA-6jh7-q9mf-9p28 fix.
 Mocks the crypto layer so no web3/eth_account install needed.
 Tests all decision paths in the fixed wallet_login route.
 """
-import json, os, sys, secrets
+import json, os, sys, secrets, uuid
 from unittest.mock import MagicMock, patch
 
 # Stub all heavy deps
@@ -33,6 +33,13 @@ mock_db.users.find_one.return_value = None
 with patch("pymongo.MongoClient", return_value=MagicMock(openlearnx=mock_db)):
     import main as m
     m.get_db = lambda: mock_db
+    import routes.auth as _auth_routes
+    _auth_routes.db = mock_db
+
+
+def signed_message(address):
+    """Message carrying a server-issued-style nonce and the claimed address."""
+    return f"Sign this message to authenticate with OpenLearnX:\n\nNonce: {uuid.uuid4()}\nAddress: {address}"
 
 client = m.app.test_client()
 
@@ -77,8 +84,8 @@ print("="*60)
 def raise_exc(*a, **kw):
     raise ValueError("could not be recovered")
 
-with patch("eth_account.messages.encode_defunct", MagicMock(return_value="hash")):
-    with patch("web3.Web3") as mock_w3:
+with patch("routes.auth.encode_defunct", MagicMock(return_value="hash")):
+    with patch("routes.auth.Web3") as mock_w3:
         mock_w3.return_value.eth.account.recover_message.side_effect = raise_exc
         check("crypto raises exception (garbage sig) → 401",
               post({"address": REAL_ADDRESS, "signature": "GARBAGE", "message": "msg"}), 401)
@@ -87,34 +94,37 @@ print("\n" + "="*60)
 print("PATH 3: Address mismatch (valid sig, different signer)")
 print("="*60)
 
-with patch("eth_account.messages.encode_defunct", MagicMock(return_value="hash")):
-    with patch("web3.Web3") as mock_w3:
+with patch("routes.auth.encode_defunct", MagicMock(return_value="hash")):
+    with patch("routes.auth.Web3") as mock_w3:
         # Recovered address is ATTACKER, claimed is REAL_ADDRESS
         mock_w3.return_value.eth.account.recover_message.return_value = ATTACKER_ADDRESS
         check("recovered != claimed address → 401",
-              post({"address": REAL_ADDRESS, "signature": "0xvalid", "message": "msg"}), 401)
+              post({"address": REAL_ADDRESS, "signature": "0xvalid",
+                    "message": signed_message(REAL_ADDRESS)}), 401)
 
 print("\n" + "="*60)
 print("PATH 4: Valid signature (recovered == claimed address)")
 print("="*60)
 
-with patch("eth_account.messages.encode_defunct", MagicMock(return_value="hash")):
-    with patch("web3.Web3") as mock_w3:
+with patch("routes.auth.encode_defunct", MagicMock(return_value="hash")):
+    with patch("routes.auth.Web3") as mock_w3:
         # Recovered address matches claimed address
         mock_w3.return_value.eth.account.recover_message.return_value = REAL_ADDRESS
         check("recovered == claimed address → 200 + JWT",
-              post({"address": REAL_ADDRESS, "signature": "0xvalid", "message": "msg"}), 200)
+              post({"address": REAL_ADDRESS, "signature": "0xvalid",
+                    "message": signed_message(REAL_ADDRESS)}), 200)
 
 print("\n" + "="*60)
 print("PATH 5: Case-insensitive address comparison")
 print("="*60)
 
-with patch("eth_account.messages.encode_defunct", MagicMock(return_value="hash")):
-    with patch("web3.Web3") as mock_w3:
+with patch("routes.auth.encode_defunct", MagicMock(return_value="hash")):
+    with patch("routes.auth.Web3") as mock_w3:
         # Recovered is checksummed, claimed is lowercase — should still match
         mock_w3.return_value.eth.account.recover_message.return_value = REAL_ADDRESS.upper()
         check("address match is case-insensitive → 200",
-              post({"address": REAL_ADDRESS.lower(), "signature": "0xvalid", "message": "msg"}), 200)
+              post({"address": REAL_ADDRESS.lower(), "signature": "0xvalid",
+                    "message": signed_message(REAL_ADDRESS.lower())}), 200)
 
 print("\n" + "="*60)
 passed = sum(results)

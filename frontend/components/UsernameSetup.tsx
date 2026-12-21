@@ -114,12 +114,12 @@ export function UsernameSetup({ userProfile, onUsernameSet }: UsernameSetupProps
               value={username}
               onChange={(e) => setUsername(e.target.value.replace(/[^A-Za-z0-9_]/g, ""))}
               placeholder="Enter your username"
-              maxLength={25}
+              maxLength={30}
               disabled={isSubmitting}
             />
             
             <div className="text-xs text-gray-500 space-y-1">
-              <p>• 3-25 characters</p>
+              <p>• 3-30 characters</p>
               <p>• Letters, numbers, and underscores only</p>
             </div>
           </div>

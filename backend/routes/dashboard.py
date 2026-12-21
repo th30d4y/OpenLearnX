@@ -19,6 +19,93 @@ logger = logging.getLogger(__name__)
 # MongoDB connection
 db = get_database()
 
+# Username rules: 3-30 chars, letters/numbers/underscores only (matches the
+# frontend UsernameSetup allow-list). Uniqueness is case-insensitive via a
+# stored normalised copy backed by a unique index (see _ensure_username_index).
+USERNAME_MIN_LENGTH = 3
+USERNAME_MAX_LENGTH = 30
+_USERNAME_PATTERN = re.compile(r'^[A-Za-z0-9_]+$')
+USERNAME_LENGTH_ERROR = "Username must be 3-30 characters long"
+USERNAME_CHARS_ERROR = "Username can only contain letters, numbers, and underscores"
+USERNAME_TAKEN_ERROR = "Username already taken"
+
+
+def _validate_username(raw):
+    """Trim and validate a username.
+
+    Returns (username, normalized, error); error is None when valid.
+    ``normalized`` is the case-folded copy used for uniqueness checks.
+    """
+    if not isinstance(raw, str):
+        return None, None, USERNAME_LENGTH_ERROR
+    username = raw.strip()
+    if len(username) < USERNAME_MIN_LENGTH or len(username) > USERNAME_MAX_LENGTH:
+        return None, None, USERNAME_LENGTH_ERROR
+    if not _USERNAME_PATTERN.match(username):
+        return None, None, USERNAME_CHARS_ERROR
+    return username, username.casefold(), None
+
+
+def _ensure_username_index():
+    """Back normalised usernames with a unique index so concurrent claims race safely.
+
+    Partial on string values so profiles without a username (missing/None
+    ``username_normalized``) are not indexed and cannot collide.
+    """
+    try:
+        db.user_profiles.create_index(
+            "username_normalized",
+            unique=True,
+            partialFilterExpression={"username_normalized": {"$type": "string"}},
+            background=True,
+            name="uniq_username_normalized",
+        )
+    except Exception as e:
+        logger.warning(f"Could not create unique username index: {e}")
+
+
+def _username_taken(normalized, user_id):
+    """True if another user already owns ``normalized`` (case-insensitive)."""
+    cond = {
+        "username_normalized": normalized,
+        "user_id": {"$ne": user_id},
+    }
+    existing = db.user_profiles.find_one(cond)
+    if existing:
+        return True
+    # Legacy check: also prevent claiming a display_name that another user
+    # already owns, even if they lack username_normalized (partial index
+    # excludes those profiles, making concurrent claims race-unsafe).
+    return db.user_profiles.find_one({
+        "display_name": {"$regex": f"^{re.escape(normalized)}$", "$options": "i"},
+        "user_id": {"$ne": user_id},
+    }) is not None
+
+
+def _persist_username(user_id, wallet_address, username, normalized):
+    """Upsert the profile with the display name and its normalised copy.
+
+    May raise DuplicateKeyError if a concurrent claim wins the unique index.
+    """
+    profile_data = {
+        "user_id": user_id,
+        "wallet_address": wallet_address,
+        "display_name": username,
+        "username_normalized": normalized,
+        "username_set": True,
+        "updated_at": datetime.now()
+    }
+    db.user_profiles.update_one(
+        {"user_id": user_id},
+        {"$set": profile_data, "$setOnInsert": {"created_at": datetime.now()}},
+        upsert=True
+    )
+    updated_profile = db.user_profiles.find_one({"user_id": user_id})
+    if updated_profile and '_id' in updated_profile:
+        updated_profile['_id'] = str(updated_profile['_id'])
+    return updated_profile
+
+
 def verify_wallet_authentication():
     """Verify authentication via JWT only. Fails closed — no unauthenticated header fallback.
 
@@ -644,54 +731,35 @@ def set_username():
             }), 401
         
         data = request.get_json(silent=True) or {}
-        raw_username = data.get('username', '')
-        username = raw_username.strip() if isinstance(raw_username, str) else ''
+        username, normalized, error = _validate_username(data.get('username', ''))
 
-        if not USERNAME_PATTERN.fullmatch(username):
+        if error:
             return jsonify({
                 "success": False,
-                "error": "Username must be 3-30 characters: letters, numbers, dot, dash or underscore"
+                "error": error
             }), 400
 
-        # Case-insensitive uniqueness (covers legacy profiles without display_name_lower)
-        existing_user = db.user_profiles.find_one({
-            "$or": [
-                {"display_name_lower": username.lower()},
-                {"display_name": {"$regex": f"^{re.escape(username)}$", "$options": "i"}},
-            ],
-            "user_id": {"$ne": user_id}
-        })
+        _ensure_username_index()
 
-        if existing_user:
+        # Case-insensitive uniqueness via the normalised copy. The unique
+        # index in _ensure_username_index makes concurrent claims safe too:
+        # the loser raises DuplicateKeyError on write, handled below.
+        if _username_taken(normalized, user_id):
             return jsonify({
                 "success": False,
-                "error": "Username already taken"
-            }), 409
+                "error": USERNAME_TAKEN_ERROR
+            }), 400
 
-        # Update or create user profile
-        profile_data = {
-            "user_id": user_id,
-            "wallet_address": wallet_address,
-            "display_name": username,
-            "display_name_lower": username.lower(),
-            "username_set": True,
-            "updated_at": datetime.now()
-        }
-        
         try:
-            db.user_profiles.update_one(
-                {"user_id": user_id},
-                {"$set": profile_data, "$setOnInsert": {"created_at": datetime.now()}},
-                upsert=True
+            updated_profile = _persist_username(
+                user_id, wallet_address, username, normalized
             )
         except DuplicateKeyError:
-            return jsonify({"success": False, "error": "Username already taken"}), 409
+            return jsonify({
+                "success": False,
+                "error": USERNAME_TAKEN_ERROR
+            }), 400
 
-        # Get updated profile
-        updated_profile = db.user_profiles.find_one({"user_id": user_id})
-        if updated_profile and '_id' in updated_profile:
-            updated_profile['_id'] = str(updated_profile['_id'])
-        
         logger.info(f"✅ Username set for user {user_id}: {username}")
         
         return jsonify({
@@ -765,34 +833,36 @@ def update_profile():
             }), 401
         
         data = request.get_json(silent=True) or {}
-        display_name = data.get('display_name', '').strip()
-        
-        if not display_name:
+        # This endpoint is the username-setup fallback, so it must enforce
+        # the same rules as /set-username or it would bypass them entirely.
+        display_name, normalized, error = _validate_username(
+            data.get('display_name', '')
+        )
+
+        if error:
             return jsonify({
                 "success": False,
-                "error": "Display name is required"
+                "error": error
             }), 400
-        
-        # Update profile
-        profile_data = {
-            "user_id": user_id,
-            "wallet_address": wallet_address,
-            "display_name": display_name,
-            "username_set": True,
-            "updated_at": datetime.now()
-        }
-        
-        db.user_profiles.update_one(
-            {"user_id": user_id},
-            {"$set": profile_data, "$setOnInsert": {"created_at": datetime.now()}},
-            upsert=True
-        )
-        
-        # Get updated profile
-        updated_profile = db.user_profiles.find_one({"user_id": user_id})
-        if updated_profile and '_id' in updated_profile:
-            updated_profile['_id'] = str(updated_profile['_id'])
-        
+
+        _ensure_username_index()
+
+        if _username_taken(normalized, user_id):
+            return jsonify({
+                "success": False,
+                "error": USERNAME_TAKEN_ERROR
+            }), 400
+
+        try:
+            updated_profile = _persist_username(
+                user_id, wallet_address, display_name, normalized
+            )
+        except DuplicateKeyError:
+            return jsonify({
+                "success": False,
+                "error": USERNAME_TAKEN_ERROR
+            }), 400
+
         return jsonify({
             "success": True,
             "message": "Profile updated successfully",
