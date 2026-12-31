@@ -68,52 +68,52 @@ Welcome to OpenLearnX! This index will help you navigate all the documentation.
 #### For Developers
 - Start: [QUICK_START.md](./QUICK_START.md)
 - Architecture: [ARCHITECTURE.md](./ARCHITECTURE.md)
-- API Reference: [DOCUMENTATION.md](./DOCUMENTATION.md#api-documentation)
-- Contributing: [DOCUMENTATION.md](./DOCUMENTATION.md#contributing)
+- API Reference: [DOCUMENTATION.md](./DOCUMENTATION.md#-api-documentation)
+- Contributing: [DOCUMENTATION.md](./DOCUMENTATION.md#-contributing)
 
 #### For Students/Users
 - Overview: [README.md](./README.md)
 - Getting Started: [QUICK_START.md](./QUICK_START.md)
-- Features: [DOCUMENTATION.md](./DOCUMENTATION.md#core-features)
+- Features: [DOCUMENTATION.md](./DOCUMENTATION.md#-core-features)
 
 #### For Instructors
-- Dashboard Guide: [DOCUMENTATION.md](./DOCUMENTATION.md#comprehensive-dashboard)
-- Course Creation: [DOCUMENTATION.md](./DOCUMENTATION.md#backend-services)
-- Analytics: [DOCUMENTATION.md](./DOCUMENTATION.md#dashboard-service)
+- Dashboard Guide: [DOCUMENTATION.md](./DOCUMENTATION.md#4-comprehensive-dashboard)
+- Course Creation: [DOCUMENTATION.md](./DOCUMENTATION.md#-backend-services)
+- Analytics: [DOCUMENTATION.md](./DOCUMENTATION.md#6-dashboard-service-routesdashboardpy)
 
 #### For DevOps/SysAdmins
-- Deployment: [DOCUMENTATION.md](./DOCUMENTATION.md#deployment)
+- Deployment: [DOCUMENTATION.md](./DOCUMENTATION.md#-deployment)
 - Docker Setup: [DOCUMENTATION.md](./DOCUMENTATION.md#docker-deployment)
 - Architecture: [ARCHITECTURE.md](./ARCHITECTURE.md)
-- Security: [DOCUMENTATION.md](./DOCUMENTATION.md#security-features)
+- Security: [DOCUMENTATION.md](./DOCUMENTATION.md#-security-features)
 
 ### By Topic
 
 #### Setup & Installation
 - Quick (15 min): [QUICK_START.md](./QUICK_START.md)
 - Detailed: [steps.md](./steps.md)
-- Production: [DOCUMENTATION.md - Deployment](./DOCUMENTATION.md#deployment)
+- Production: [DOCUMENTATION.md - Deployment](./DOCUMENTATION.md#-deployment)
 
 #### Architecture & Design
 - Overview: [ARCHITECTURE.md](./ARCHITECTURE.md)
-- System Design: [DOCUMENTATION.md - Architecture](./DOCUMENTATION.md#architecture)
-- Components: [DOCUMENTATION.md - Project Structure](./DOCUMENTATION.md#project-structure)
+- System Design: [DOCUMENTATION.md - Architecture](./DOCUMENTATION.md#-architecture)
+- Components: [DOCUMENTATION.md - Project Structure](./DOCUMENTATION.md#-project-structure)
 
 #### Features & Capabilities
-- Feature List: [README.md - Core Features](./README.md#core-features)
-- Detailed Features: [DOCUMENTATION.md - Core Features](./DOCUMENTATION.md#core-features)
-- Use Cases: [README.md - Use Cases](./README.md#use-cases)
+- Feature List: [README.md - Features](./README.md#features)
+- Detailed Features: [DOCUMENTATION.md - Core Features](./DOCUMENTATION.md#-core-features)
+- Use Cases: [DOCUMENTATION.md - Problem It Solves](./DOCUMENTATION.md#problem-it-solves)
 
 #### Development
-- Tech Stack: [DOCUMENTATION.md - Technology Stack](./DOCUMENTATION.md#technology-stack)
-- API Docs: [DOCUMENTATION.md - API Documentation](./DOCUMENTATION.md#api-documentation)
-- Database: [DOCUMENTATION.md - Database Schema](./DOCUMENTATION.md#database-schema)
-- Smart Contracts: [DOCUMENTATION.md - Smart Contracts](./DOCUMENTATION.md#smart-contracts)
+- Tech Stack: [DOCUMENTATION.md - Technology Stack](./DOCUMENTATION.md#-technology-stack)
+- API Docs: [DOCUMENTATION.md - API Documentation](./DOCUMENTATION.md#-api-documentation)
+- Database: [DOCUMENTATION.md - Database Schema](./DOCUMENTATION.md#-database-schema)
+- Smart Contracts: [DOCUMENTATION.md - Smart Contracts](./DOCUMENTATION.md#-smart-contracts)
 
 #### Operations
-- Deployment: [DOCUMENTATION.md - Deployment](./DOCUMENTATION.md#deployment)
+- Deployment: [DOCUMENTATION.md - Deployment](./DOCUMENTATION.md#-deployment)
 - Docker: [DOCUMENTATION.md - Docker Deployment](./DOCUMENTATION.md#docker-deployment)
-- Security: [DOCUMENTATION.md - Security Features](./DOCUMENTATION.md#security-features)
+- Security: [DOCUMENTATION.md - Security Features](./DOCUMENTATION.md#-security-features)
 
 ## 📊 Documentation Statistics
 
@@ -136,25 +136,25 @@ Welcome to OpenLearnX! This index will help you navigate all the documentation.
 ### Path 2: "I want to understand the system"
 1. [README.md](./README.md) (5 min)
 2. [ARCHITECTURE.md](./ARCHITECTURE.md) (15 min)
-3. [DOCUMENTATION.md - Architecture](./DOCUMENTATION.md#architecture) (20 min)
-4. [DOCUMENTATION.md - Core Features](./DOCUMENTATION.md#core-features) (30 min)
+3. [DOCUMENTATION.md - Architecture](./DOCUMENTATION.md#-architecture) (20 min)
+4. [DOCUMENTATION.md - Core Features](./DOCUMENTATION.md#-core-features) (30 min)
 
 ### Path 3: "I want to contribute code"
 1. [QUICK_START.md](./QUICK_START.md) (setup first)
-2. [DOCUMENTATION.md - Project Structure](./DOCUMENTATION.md#project-structure) (20 min)
-3. [DOCUMENTATION.md - Technology Stack](./DOCUMENTATION.md#technology-stack) (15 min)
-4. [DOCUMENTATION.md - Contributing](./DOCUMENTATION.md#contributing) (10 min)
+2. [DOCUMENTATION.md - Project Structure](./DOCUMENTATION.md#-project-structure) (20 min)
+3. [DOCUMENTATION.md - Technology Stack](./DOCUMENTATION.md#-technology-stack) (15 min)
+4. [DOCUMENTATION.md - Contributing](./DOCUMENTATION.md#-contributing) (10 min)
 5. Start coding!
 
 ### Path 4: "I want to deploy in production"
-1. [DOCUMENTATION.md - Architecture](./DOCUMENTATION.md#architecture) (20 min)
-2. [DOCUMENTATION.md - Security](./DOCUMENTATION.md#security-features) (15 min)
-3. [DOCUMENTATION.md - Deployment](./DOCUMENTATION.md#deployment) (30 min)
+1. [DOCUMENTATION.md - Architecture](./DOCUMENTATION.md#-architecture) (20 min)
+2. [DOCUMENTATION.md - Security](./DOCUMENTATION.md#-security-features) (15 min)
+3. [DOCUMENTATION.md - Deployment](./DOCUMENTATION.md#-deployment) (30 min)
 4. [ARCHITECTURE.md - Deployment Architecture](./ARCHITECTURE.md) (15 min)
 
 ### Path 5: "I want to understand blockchain integration"
-1. [DOCUMENTATION.md - Smart Contracts](./DOCUMENTATION.md#smart-contracts) (20 min)
-2. [DOCUMENTATION.md - Certificate Service](./DOCUMENTATION.md#certificate-service) (15 min)
+1. [DOCUMENTATION.md - Smart Contracts](./DOCUMENTATION.md#-smart-contracts) (20 min)
+2. [DOCUMENTATION.md - Certificate Service](./DOCUMENTATION.md#4-certificate-service-routescertificatepy) (15 min)
 3. Review `backend/contracts/CertificateNFT.sol` (code)
 
 ## 🔍 Finding Specific Information
@@ -169,20 +169,20 @@ Welcome to OpenLearnX! This index will help you navigate all the documentation.
 
 **Development:**
 - Understand the architecture → [ARCHITECTURE.md](./ARCHITECTURE.md)
-- Access the API → [DOCUMENTATION.md - API Documentation](./DOCUMENTATION.md#api-documentation)
-- Understand database structure → [DOCUMENTATION.md - Database Schema](./DOCUMENTATION.md#database-schema)
-- Add new features → [DOCUMENTATION.md - Contributing](./DOCUMENTATION.md#contributing)
+- Access the API → [DOCUMENTATION.md - API Documentation](./DOCUMENTATION.md#-api-documentation)
+- Understand database structure → [DOCUMENTATION.md - Database Schema](./DOCUMENTATION.md#-database-schema)
+- Add new features → [DOCUMENTATION.md - Contributing](./DOCUMENTATION.md#-contributing)
 
 **Features:**
-- Take adaptive quizzes → [DOCUMENTATION.md - Adaptive Learning](./DOCUMENTATION.md#adaptive-learning-system)
-- Compile code → [DOCUMENTATION.md - Compiler Service](./DOCUMENTATION.md#compiler-service)
-- Mint certificates → [DOCUMENTATION.md - Certificate Service](./DOCUMENTATION.md#certificate-service)
-- View analytics → [DOCUMENTATION.md - Dashboard Service](./DOCUMENTATION.md#dashboard-service)
+- Take adaptive quizzes → [DOCUMENTATION.md - Adaptive Learning](./DOCUMENTATION.md#1-adaptive-learning-system)
+- Compile code → [DOCUMENTATION.md - Compiler Service](./DOCUMENTATION.md#5-compiler-service-routescompilerpy)
+- Mint certificates → [DOCUMENTATION.md - Certificate Service](./DOCUMENTATION.md#4-certificate-service-routescertificatepy)
+- View analytics → [DOCUMENTATION.md - Dashboard Service](./DOCUMENTATION.md#6-dashboard-service-routesdashboardpy)
 
 **Operations:**
 - Deploy with Docker → [DOCUMENTATION.md - Docker Deployment](./DOCUMENTATION.md#docker-deployment)
 - Configure for production → [DOCUMENTATION.md - Production Deployment](./DOCUMENTATION.md#production-deployment)
-- Secure the application → [DOCUMENTATION.md - Security Features](./DOCUMENTATION.md#security-features)
+- Secure the application → [DOCUMENTATION.md - Security Features](./DOCUMENTATION.md#-security-features)
 
 ## 💡 Tips for Using the Documentation
 
