@@ -1,20 +1,20 @@
 # OpenLearnX - Comprehensive Project Documentation
 
 ## 📋 Table of Contents
-1. [Project Overview](#project-overview)
-2. [Core Features](#core-features)
-3. [Architecture](#architecture)
-4. [Technology Stack](#technology-stack)
-5. [Project Structure](#project-structure)
-6. [Smart Contracts](#smart-contracts)
-7. [Backend Services](#backend-services)
-8. [Frontend Application](#frontend-application)
-9. [Database Schema](#database-schema)
-10. [API Documentation](#api-documentation)
-11. [Setup & Installation](#setup--installation)
-12. [Deployment](#deployment)
-13. [Security Features](#security-features)
-14. [Contributing](#contributing)
+1. [Project Overview](#-project-overview)
+2. [Core Features](#-core-features)
+3. [Architecture](#-architecture)
+4. [Technology Stack](#-technology-stack)
+5. [Project Structure](#-project-structure)
+6. [Smart Contracts](#-smart-contracts)
+7. [Backend Services](#-backend-services)
+8. [Frontend Application](#-frontend-application)
+9. [Database Schema](#-database-schema)
+10. [API Documentation](#-api-documentation)
+11. [Setup & Installation](#%EF%B8%8F-setup--installation)
+12. [Deployment](#-deployment)
+13. [Security Features](#-security-features)
+14. [Contributing](#-contributing)
 
 ---
 
